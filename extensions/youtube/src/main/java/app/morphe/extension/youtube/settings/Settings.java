@@ -762,7 +762,18 @@ public class Settings extends SharedYouTubeSettings {
                     parentNot(CAPTION_TRANSLATE_PROVIDER, CaptionTranslateProvider.GOOGLE_EDGE));
     public static final StringSetting CAPTION_TRANSLATE_CUSTOM_PROMPT =
             new StringSetting("morphe_caption_translate_custom_prompt", "",
-                    parent(CAPTION_TRANSLATE_STYLE, CaptionTranslateStyle.CUSTOM));
+                    new Setting.Availability() {
+                        @Override
+                        public boolean isAvailable() {
+                            return CAPTION_TRANSLATE_PROVIDER.get().isLlm()
+                                    && CAPTION_TRANSLATE_STYLE.get() == CaptionTranslateStyle.CUSTOM;
+                        }
+
+                        @Override
+                        public java.util.List<Setting<?>> getParentSettings() {
+                            return java.util.List.of(CAPTION_TRANSLATE_PROVIDER, CAPTION_TRANSLATE_STYLE);
+                        }
+                    });
     public static final IntegerSetting CAPTION_TRANSLATE_TEMPERATURE =
             new IntegerSetting("morphe_caption_translate_temperature", 10,
                     parentNot(CAPTION_TRANSLATE_PROVIDER, CaptionTranslateProvider.GOOGLE_EDGE));

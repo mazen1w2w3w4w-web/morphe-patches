@@ -235,7 +235,7 @@ final class CaptionExternalTranslator {
             if (!optionalEmail.isEmpty()) {
                 url.append("&de=").append(UrlEncoding.encode(optionalEmail));
             }
-            String response = sendRequest("GET", url.toString(), null, null, null,
+            String response = sendRequest("GET", url.toString(), null, null, null, null,
                     "MyMemory", deadline, active, pendingLock, pendingRegistry);
             JSONObject json = new JSONObject(response);
             int respStatus = json.optInt("responseStatus", 200);
