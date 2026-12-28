@@ -3173,6 +3173,7 @@ Mistral Nemo هو الخيار الأرخص، بينما توفر Gemma 4 أعل
   <string name="morphe_caption_anim_bounce">ارتداد لطيف (Bounce)</string>
   <string name="morphe_caption_anim_focus">تركيز سينمائي (Focus)</string>
   <string name="morphe_caption_anim_duration_ms_title">سرعة ومدة الأنيميشن</string>
+  <string name="morphe_caption_anim_duration_ms_summary">يتحكم في مدة انتقال كل سطر ترجمة (80–600 مللي ثانية)</string>
   <string name="morphe_caption_anim_on_change_title">تفعيل أنيميشن تغيير السطر</string>
   <string name="morphe_caption_anim_on_change_summary">يعمل بانتقال ناعم كلما ظهر سطر ترجمة جديد</string>
   <string name="morphe_caption_anim_word_pulse_title">أنيميشن لمس الكلمة ونافذة المعنى</string>
@@ -3184,7 +3185,9 @@ Mistral Nemo هو الخيار الأرخص، بينما توفر Gemma 4 أعل
   <string name="morphe_word_ai_provider_title">مزوّد AI مخصص لشرح الكلمات</string>
   <string name="morphe_word_ai_provider_same">نفس المزوّد الرئيسي</string>
   <string name="morphe_caption_word_popup_scale_title">حجم خط نافذة ترجمة الكلمة</string>
+  <string name="morphe_caption_word_popup_scale_summary">يضبط حجم النص داخل نافذة ترجمة الكلمة باللمس (70–180%)</string>
   <string name="morphe_caption_word_popup_opacity_title">شفافية خلفية نافذة الكلمة</string>
+  <string name="morphe_caption_word_popup_opacity_summary">يضبط شفافية خلفية نافذة ترجمة الكلمة (50–100%)</string>
   <string name="morphe_caption_vocabulary_btn_title">المفردات المحفوظة والبطاقات التعليمية</string>
   <string name="morphe_caption_vocabulary_btn_summary">مراجعة الكلمات المحفوظة، اختبار البطاقات، أو التصدير JSON/TSV</string>
   <string name="morphe_caption_clear_cache_btn_title">مسح كاش الترجمة</string>

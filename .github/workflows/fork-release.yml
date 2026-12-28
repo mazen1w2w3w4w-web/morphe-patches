@@ -74,7 +74,7 @@ jobs:
           FILE_NAME: ${{ steps.mpp.outputs.name }}
         run: |
           CREATED_AT=$(date -u +"%Y-%m-%dT%H:%M:%S")
-          NOTES="## [${VERSION}](https://github.com/${REPO}/releases/tag/v${VERSION}) ($(date -u +"%Y-%m-%d"))\n\nMorphe Dual Captions & AV1 v${VERSION}: Fixed empty array item & simplified nested Your Mods sub-screens to prevent incremental resource encoder fallback (XmlEncodeException), added a master Enable/Disable switch at the top of Your Mods -> Dual Captions controlling all custom caption options + runtime hooks, and added a one-tap Turn off all my custom mods button directly inside Your Mods."
+          NOTES="## [${VERSION}](https://github.com/${REPO}/releases/tag/v${VERSION}) ($(date -u +"%Y-%m-%d"))\n\nMorphe Dual Captions & AV1 v${VERSION}: Added the 3 missing SeekBarPreference summary strings (morphe_caption_anim_duration_ms_summary, morphe_caption_word_popup_scale_summary, morphe_caption_word_popup_opacity_summary) that caused morphe_prefs.xml incremental encoding to fail and fall back to encodeResourcesFully (XmlEncodeException on YouTube 21.35.448). Keeps all Your Mods pages, master disable switches, and untouched official video quality patch."
           jq --arg created "${CREATED_AT}" \
              --arg desc "$(printf '%b' "${NOTES}")" \
              --arg url "https://github.com/${REPO}/releases/download/v${VERSION}/${FILE_NAME}" \
@@ -93,7 +93,7 @@ jobs:
           else
             gh release create "v${VERSION}" "${MPP_FILE}" \
               --title "v${VERSION}" \
-              --notes "Morphe Dual Captions & AV1 v${VERSION}: Fixed empty array item & simplified nested Your Mods sub-screens to keep incremental resource encoding working, added master Enable/Disable switch for Dual Captions mods, and added one-tap Turn off all my custom mods control."
+              --notes "Morphe Dual Captions & AV1 v${VERSION}: Fixed 3 missing SeekBarPreference summary strings in EN & AR so res/xml/morphe_prefs.xml encodes incrementally without falling back to encodeResourcesFully (fixes XmlEncodeException on YouTube 21.35.448)."
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

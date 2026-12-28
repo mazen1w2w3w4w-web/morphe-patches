@@ -3380,6 +3380,7 @@ Tap here to open OpenRouter.ai"</string>
     <string name="morphe_caption_anim_bounce">Spring Bounce</string>
     <string name="morphe_caption_anim_focus">Cinematic Focus</string>
     <string name="morphe_caption_anim_duration_ms_title">Animation duration</string>
+    <string name="morphe_caption_anim_duration_ms_summary">Controls how long each subtitle transition lasts (80–600 ms)</string>
     <string name="morphe_caption_anim_on_change_title">Animate subtitle line changes</string>
     <string name="morphe_caption_anim_on_change_summary">Smooth transition every time a caption line updates</string>
     <string name="morphe_caption_anim_word_pulse_title">Word popup &amp; tap pulse animation</string>
@@ -3391,7 +3392,9 @@ Tap here to open OpenRouter.ai"</string>
     <string name="morphe_word_ai_provider_title">Dedicated Word AI provider</string>
     <string name="morphe_word_ai_provider_same">Same as main provider</string>
     <string name="morphe_caption_word_popup_scale_title">Word popup text scale</string>
+    <string name="morphe_caption_word_popup_scale_summary">Adjusts text size inside the tap-to-translate word popup (70–180%)</string>
     <string name="morphe_caption_word_popup_opacity_title">Word popup background opacity</string>
+    <string name="morphe_caption_word_popup_opacity_summary">Adjusts background opacity of the word lookup popup (50–100%)</string>
     <string name="morphe_caption_vocabulary_btn_title">Saved Vocabulary &amp; Flashcards</string>
     <string name="morphe_caption_vocabulary_btn_summary">Review saved words, quiz flashcards, or export JSON/TSV</string>
     <string name="morphe_caption_clear_cache_btn_title">Clear translation cache</string>
