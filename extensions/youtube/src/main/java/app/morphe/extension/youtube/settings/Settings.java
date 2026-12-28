@@ -788,7 +788,7 @@ public class Settings extends SharedYouTubeSettings {
     public static final StringSetting CAPTION_WORD_AI_PROVIDER =
             new StringSetting("morphe_caption_word_ai_provider", "");
     public static final StringSetting CAPTION_WORD_AI_API_KEY =
-            new StringSetting("morphe_caption_word_ai_api_key", "", ImportExport.INCLUDE_SENSITIVE);
+            new StringSetting("morphe_caption_word_ai_api_key", "", false, ImportExport.INCLUDE_SENSITIVE);
     public static final StringSetting CAPTION_WORD_AI_PROMPT =
             new StringSetting("morphe_caption_word_ai_prompt", "");
     public static final IntegerSetting CAPTION_WORD_POPUP_SCALE =
