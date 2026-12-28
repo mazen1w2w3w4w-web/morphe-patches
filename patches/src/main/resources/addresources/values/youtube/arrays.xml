@@ -1106,18 +1106,18 @@
 
     <!-- video.codecs.disableVideoCodecsPatch -->
     <string-array name="morphe_video_codec_entries">
-        <item>@string/morphe_video_codec_entry_default</item>
         <item>@string/morphe_video_codec_entry_smart_save</item>
         <item>@string/morphe_video_codec_entry_av1</item>
         <item>@string/morphe_video_codec_entry_vp9</item>
         <item>@string/morphe_video_codec_entry_avc</item>
+        <item>@string/morphe_video_codec_entry_default</item>
     </string-array>
     <string-array name="morphe_video_codec_entry_values" translatable="false">
-        <item>DEFAULT</item>
         <item>SMART_SAVE</item>
         <item>AV1</item>
         <item>VP9</item>
         <item>AVC</item>
+        <item>DEFAULT</item>
     </string-array>
 
     <!-- video.quality.rememberVideoQualityPatch -->
@@ -1626,5 +1626,87 @@
         <item>EGYPTIAN</item>
         <item>TECHNICAL</item>
         <item>CUSTOM</item>
+    </string-array>
+
+    <!-- Your Mods: Audio codec priority -->
+    <string-array name="morphe_audio_codec_entries">
+        <item>@string/morphe_audio_codec_entry_smart_save</item>
+        <item>@string/morphe_audio_codec_entry_opus</item>
+        <item>@string/morphe_audio_codec_entry_aac</item>
+        <item>@string/morphe_audio_codec_entry_default</item>
+    </string-array>
+    <string-array name="morphe_audio_codec_entry_values" translatable="false">
+        <item>SMART_SAVE</item>
+        <item>OPUS</item>
+        <item>AAC</item>
+        <item>DEFAULT</item>
+    </string-array>
+
+    <!-- Your Mods: Caption animations -->
+    <string-array name="morphe_caption_anim_style_entries">
+        <item>@string/morphe_caption_anim_none</item>
+        <item>@string/morphe_caption_anim_fade</item>
+        <item>@string/morphe_caption_anim_slide_up</item>
+        <item>@string/morphe_caption_anim_slide_down</item>
+        <item>@string/morphe_caption_anim_pop</item>
+        <item>@string/morphe_caption_anim_reveal</item>
+        <item>@string/morphe_caption_anim_bounce</item>
+        <item>@string/morphe_caption_anim_focus</item>
+    </string-array>
+    <string-array name="morphe_caption_anim_style_entry_values" translatable="false">
+        <item>NONE</item>
+        <item>FADE</item>
+        <item>SLIDE_UP</item>
+        <item>SLIDE_DOWN</item>
+        <item>POP_SCALE</item>
+        <item>SMOOTH_REVEAL</item>
+        <item>SPRING_BOUNCE</item>
+        <item>CINEMATIC_FOCUS</item>
+    </string-array>
+
+    <!-- Your Mods: Dedicated word AI provider -->
+    <string-array name="morphe_word_ai_provider_entries">
+        <item>@string/morphe_word_ai_provider_same</item>
+        <item>Google Gemini AI</item>
+        <item>OpenAI (ChatGPT)</item>
+        <item>Anthropic Claude</item>
+        <item>Groq</item>
+        <item>OpenRouter</item>
+        <item>DeepSeek AI</item>
+        <item>OpenAI-compatible</item>
+    </string-array>
+    <string-array name="morphe_word_ai_provider_entry_values" translatable="false">
+        <item></item>
+        <item>GEMINI</item>
+        <item>OPENAI</item>
+        <item>CLAUDE</item>
+        <item>GROQ</item>
+        <item>OPENROUTER</item>
+        <item>DEEPSEEK</item>
+        <item>OPENAI_COMPATIBLE</item>
+    </string-array>
+
+    <!-- Your Mods: Monthly mobile data limit (MB) -->
+    <string-array name="morphe_data_usage_limit_entries">
+        <item>@string/morphe_usage_limit_off</item>
+        <item>@string/morphe_usage_limit_500mb</item>
+        <item>@string/morphe_usage_limit_1gb</item>
+        <item>@string/morphe_usage_limit_2gb</item>
+        <item>@string/morphe_usage_limit_5gb</item>
+        <item>@string/morphe_usage_limit_10gb</item>
+        <item>@string/morphe_usage_limit_20gb</item>
+        <item>@string/morphe_usage_limit_50gb</item>
+        <item>@string/morphe_usage_limit_100gb</item>
+    </string-array>
+    <string-array name="morphe_data_usage_limit_entry_values" translatable="false">
+        <item>0</item>
+        <item>500</item>
+        <item>1024</item>
+        <item>2048</item>
+        <item>5120</item>
+        <item>10240</item>
+        <item>20480</item>
+        <item>51200</item>
+        <item>102400</item>
     </string-array>
 </resources>

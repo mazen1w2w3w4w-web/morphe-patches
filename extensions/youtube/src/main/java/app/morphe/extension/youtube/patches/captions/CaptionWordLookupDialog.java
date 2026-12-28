@@ -462,6 +462,7 @@ public final class CaptionWordLookupDialog {
                 w.setAttributes(lp);
             }
             CaptionDialogs.show(dialog, () -> {});
+            CaptionAnimator.animateDialogEnter(root, true);
         } catch (Exception ex) {
             Logger.printException(() -> "CaptionWordLookupDialog.show failure", ex);
         }

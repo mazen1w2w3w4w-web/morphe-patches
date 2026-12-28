@@ -795,6 +795,19 @@ public class Settings extends SharedYouTubeSettings {
             new IntegerSetting("morphe_caption_word_popup_scale", 100);
     public static final IntegerSetting CAPTION_WORD_POPUP_OPACITY =
             new IntegerSetting("morphe_caption_word_popup_opacity", 94);
+    public static final BooleanSetting UNIFIED_SHORTS_CAPTIONS =
+            new BooleanSetting("morphe_unified_shorts_captions", TRUE);
+    public static final EnumSetting<app.morphe.extension.youtube.patches.captions.CaptionAnimationStyle> CAPTION_ANIM_STYLE =
+            new EnumSetting<>("morphe_caption_anim_style",
+                    app.morphe.extension.youtube.patches.captions.CaptionAnimationStyle.FADE);
+    public static final IntegerSetting CAPTION_ANIM_DURATION_MS =
+            new IntegerSetting("morphe_caption_anim_duration_ms", 220);
+    public static final BooleanSetting CAPTION_ANIM_ON_CHANGE =
+            new BooleanSetting("morphe_caption_anim_on_change", TRUE);
+    public static final BooleanSetting CAPTION_ANIM_WORD_PULSE =
+            new BooleanSetting("morphe_caption_anim_word_pulse", TRUE);
+    public static final BooleanSetting CAPTION_ANIM_PANEL_SPRING =
+            new BooleanSetting("morphe_caption_anim_panel_spring", TRUE);
     public static final StringSetting CAPTION_SAVED_WORDS =
             new StringSetting("morphe_caption_saved_words", "", false, ImportExport.EXCLUDE);
     public static final IntegerSetting CAPTION_SCALE = new IntegerSetting("morphe_caption_scale", 100, true);
@@ -1308,6 +1321,18 @@ public class Settings extends SharedYouTubeSettings {
                     return java.util.List.of(FORCE_AV1_CODEC, VIDEO_CODEC);
                 }
             });
+    public static final EnumSetting<DisableVideoCodecsPatch.AudioCodec> AUDIO_CODEC =
+            new EnumSetting<>("morphe_audio_codec", DisableVideoCodecsPatch.AudioCodec.SMART_SAVE, true);
+    public static final BooleanSetting FORCE_OPUS_AUDIO =
+            new BooleanSetting("morphe_force_opus_audio", TRUE, true);
+    public static final BooleanSetting DISABLE_HEAVY_AUDIO =
+            new BooleanSetting("morphe_disable_heavy_audio", TRUE, true);
+    public static final BooleanSetting DATA_USAGE_TRACKING_ENABLED =
+            new BooleanSetting("morphe_data_usage_tracking_enabled", TRUE);
+    public static final IntegerSetting DATA_USAGE_MOBILE_LIMIT_MB =
+            new IntegerSetting("morphe_data_usage_mobile_limit_mb", 0);
+    public static final StringSetting DATA_USAGE_LEDGER_JSON =
+            new StringSetting("morphe_data_usage_ledger_json", "", false, ImportExport.EXCLUDE);
     public static final BooleanSetting REMEMBER_LIVE_STREAM_POSITION = new BooleanSetting("morphe_remember_live_stream_position", FALSE, "morphe_remember_live_stream_position_user_dialog_message");
     public static final StringSetting REMEMBER_LIVE_STREAM_POSITION_TIMES = new StringSetting("morphe_remember_live_stream_position_times", "", false, ImportExport.EXCLUDE);
     public static final EnumSetting<VideoScaleMode> FULLSCREEN_VIDEO_SCALE = new EnumSetting<>("morphe_fullscreen_video_scale", VideoScaleMode.DEFAULT);
@@ -1970,6 +1995,12 @@ public class Settings extends SharedYouTubeSettings {
                 -1, 100, 1, "%", 1, StringRef.sf("morphe_caption_position_automatic"), null));
         SeekBarPreference.register(new SeekBarConfig(CAPTION_TRANSLATE_TEMPERATURE,
                 0, 100, 5, "%"));
+        SeekBarPreference.register(new SeekBarConfig(CAPTION_ANIM_DURATION_MS,
+                80, 600, 20, " ms"));
+        SeekBarPreference.register(new SeekBarConfig(CAPTION_WORD_POPUP_SCALE,
+                70, 180, 5, "%"));
+        SeekBarPreference.register(new SeekBarConfig(CAPTION_WORD_POPUP_OPACITY,
+                50, 100, 2, "%"));
         SeekBarPreference.register(new SeekBarConfig(SWIPE_ZONE_WIDTH,
                 5, 50, 1, "%"));
         SeekBarPreference.register(new SeekBarConfig(SWIPE_OVERLAY_OPACITY,

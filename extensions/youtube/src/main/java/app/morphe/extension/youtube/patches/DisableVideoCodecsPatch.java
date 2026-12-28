@@ -38,12 +38,21 @@ public class DisableVideoCodecsPatch {
         AVC
     }
 
+    public enum AudioCodec {
+        DEFAULT,
+        SMART_SAVE,
+        OPUS,
+        AAC
+    }
+
     /**
      * Same as MediaFormat.MIMETYPE_VIDEO_AV1, which is only available with Android 10 and newer.
      */
     private static final String MIMETYPE_VIDEO_AV1 = "video/av01";
     private static final String MIMETYPE_VIDEO_VP9 = "video/x-vnd.on2.vp9";
     private static final String MIMETYPE_VIDEO_AVC = "video/avc";
+    private static final String MIMETYPE_AUDIO_OPUS = "audio/opus";
+    private static final String MIMETYPE_AUDIO_AAC = "audio/mp4a-latm";
 
     /**
      * Resolved on first use and not in a static initializer, because the default value of
@@ -51,6 +60,8 @@ public class DisableVideoCodecsPatch {
      */
     @Nullable
     private static volatile VideoCodec videoCodec;
+    @Nullable
+    private static volatile AudioCodec audioCodec;
 
     private static final int[] EMPTY_ARRAY_INT = new int[0];
 
@@ -235,9 +246,33 @@ public class DisableVideoCodecsPatch {
         return false;
     }
 
-    /** Clears cached codec selection after live changes inside the in-player panel. */
+    /**
+     * @return Human-readable Opus/AAC audio decoder summary for the settings screen.
+     */
+    public static String describeAudioDecoders() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            return "Audio: Opus/AAC (system default)";
+        }
+        boolean hasOpus = false;
+        boolean hasAac = false;
+        try {
+            for (MediaCodecInfo info : new MediaCodecList(MediaCodecList.ALL_CODECS).getCodecInfos()) {
+                if (info.isEncoder()) continue;
+                for (String type : info.getSupportedTypes()) {
+                    if (MIMETYPE_AUDIO_OPUS.equalsIgnoreCase(type)) hasOpus = true;
+                    if (MIMETYPE_AUDIO_AAC.equalsIgnoreCase(type)) hasAac = true;
+                }
+            }
+        } catch (Exception ex) {
+            Logger.printDebug(() -> "describeAudioDecoders failure: " + ex.getMessage());
+        }
+        return "Audio: Opus " + (hasOpus ? "✓" : "SW/Fallback") + " · AAC " + (hasAac ? "✓" : "—");
+    }
+
+    /** Clears cached video &amp; audio codec selections after changes. */
     public static void resetCodecCache() {
         videoCodec = null;
+        audioCodec = null;
     }
 
     private static VideoCodec resolveVideoCodec() {
@@ -256,6 +291,16 @@ public class DisableVideoCodecsPatch {
         if (codec == null) {
             codec = resolveVideoCodec();
             videoCodec = codec;
+        }
+        return codec;
+    }
+
+    /** @return The active audio codec priority. */
+    public static AudioCodec getAudioCodec() {
+        AudioCodec codec = audioCodec;
+        if (codec == null) {
+            codec = Settings.AUDIO_CODEC.get();
+            audioCodec = codec;
         }
         return codec;
     }
@@ -283,15 +328,18 @@ public class DisableVideoCodecsPatch {
     }
 
     /**
-     * Injection point returning a tri-state override for YouTube's codec support check:
+     * Injection point returning a tri-state override for YouTube's codec support check (video &amp; audio):
      * {@code 1} = force allow (true), {@code 0} = force block (false), {@code -1} = use YouTube default.
      */
     public static int codecSupportOverride(String mimeType) {
         return CodecDataSaverPolicy.resolveCodecOverride(
                 getVideoCodec(),
+                getAudioCodec(),
                 mimeType,
                 forceAv1Support(),
-                Settings.FORCE_AV1_STRICT.get()
+                Settings.FORCE_AV1_STRICT.get(),
+                Settings.FORCE_OPUS_AUDIO.get(),
+                Settings.DISABLE_HEAVY_AUDIO.get()
         );
     }
 

@@ -46,11 +46,9 @@ internal val settingsMenuCaptionGroup = mutableSetOf<BasePreference>()
 
 val captionsPatch = patch(
     name = "Captions",
-    description = "Adds Language Reactor-style dual captions (Arabic primary + English secondary by default), " +
-            "a top player overlay button with 4-tab studio (Control & A-B Loop, Style presets, AI & API, Codec selector), " +
-            "11 translation providers (free Google/Edge, MyMemory, LibreTranslate, plus DeepL, Gemini, OpenAI, Groq, OpenRouter, DeepSeek, Claude, and custom OpenAI-compatible APIs), " +
-            "AI prompt styles (including Literal & Egyptian Arabic), stable blocks, picture-in-picture captions, and transcript copy/search. " +
-            "Stable blocks and bilingual captions work with YouTube 21.15 and newer, on Android 10 and newer.",
+    description = "Adds Language Reactor-style dual captions (Arabic primary + English secondary by default) unified for regular videos & Shorts, " +
+            "organized inside Your Mods (Codecs, Dual Captions & AI + Animations, Data Usage tracker), " +
+            "plus a fast lag-free in-player quick control sheet, 11 AI/free translation providers, word lookup popup, and flashcards.",
 ) {
     dependsOn(
         sharedExtensionPatch,
@@ -97,6 +95,15 @@ val captionsPatch = patch(
                 summaryKey = if (summary) "${key}_summary" else null,
             )
 
+        fun modPref(key: String, className: String, summary: Boolean = true) =
+            NonInteractivePreference(
+                key = key,
+                titleKey = "${key}_title",
+                summaryKey = if (summary) "${key}_summary" else null,
+                tag = "app.morphe.extension.youtube.settings.preference.mods.$className",
+                selectable = true,
+            )
+
         // Turning off Morphe captions disables all caption settings, without changing their saved values.
         val enabledKey = "morphe_captions_enabled"
         fun category(key: String, entries: Set<BasePreference>, titleKey: String = "${key}_title") = PreferenceCategory(
@@ -106,14 +113,43 @@ val captionsPatch = patch(
             preferences = entries,
             dependency = enabledKey,
         )
+        fun modsCategory(key: String, entries: Set<BasePreference>, titleKey: String = "${key}_title") = PreferenceCategory(
+            key = key,
+            titleKey = titleKey,
+            sorting = PreferenceScreenPreference.Sorting.UNSORTED,
+            preferences = entries,
+        )
 
         val visibility = take("morphe_auto_captions_style", "morphe_caption_known_audio_languages")
-        val languages = setOf(custom("morphe_caption_language_order", "CaptionLanguageOrderPreference")) +
-                take("morphe_secondary_caption_language") +
-                custom("morphe_caption_translation_menu", "CaptionLanguageOrderPreference", summary = true) +
-                if (is_21_15_or_greater) setOf(SwitchPreference("morphe_community_captions", summary = true))
-                else emptySet()
-        val translationApi = setOf(
+        val appearanceEditorPref = take("morphe_caption_appearance_editor")
+        val primaryLangOrder = custom("morphe_caption_language_order", "CaptionLanguageOrderPreference")
+        val secondaryLangPref = take("morphe_secondary_caption_language")
+        val languages = setOf(
+            custom("morphe_caption_translation_menu", "CaptionLanguageOrderPreference", summary = true)
+        ) + if (is_21_15_or_greater) setOf(SwitchPreference("morphe_community_captions", summary = true))
+        else emptySet()
+
+        val unifiedControls = linkedSetOf<BasePreference>(
+            SwitchPreference("morphe_dual_captions_button"),
+            SwitchPreference("morphe_force_dual_translation", titleKey = "morphe_force_dual_translation_title", summary = true),
+            SwitchPreference("morphe_unified_shorts_captions", titleKey = "morphe_unified_shorts_captions_title", summary = true),
+            primaryLangOrder,
+        ) + secondaryLangPref + appearanceEditorPref
+
+        val animationsCat = linkedSetOf<BasePreference>(
+            ListPreference(
+                "morphe_caption_anim_style",
+                titleKey = "morphe_caption_anim_style_title",
+                entriesKey = "morphe_caption_anim_style_entries",
+                entryValuesKey = "morphe_caption_anim_style_entry_values",
+            ),
+            seekBarPreference("morphe_caption_anim_duration_ms", selectable = true),
+            SwitchPreference("morphe_caption_anim_on_change", summary = true),
+            SwitchPreference("morphe_caption_anim_word_pulse", summary = true),
+            SwitchPreference("morphe_caption_anim_panel_spring", summary = true),
+        )
+
+        val translationApi = linkedSetOf<BasePreference>(
             ListPreference(
                 "morphe_caption_translate_provider",
                 titleKey = "morphe_caption_translate_provider_title",
@@ -152,22 +188,18 @@ val captionsPatch = patch(
                 titleKey = "morphe_caption_translate_fallback_title",
                 summary = true,
             ),
-            SwitchPreference(
-                "morphe_force_dual_translation",
-                titleKey = "morphe_force_dual_translation_title",
-                summary = true,
-            ),
-            SwitchPreference(
-                "morphe_caption_word_tap_enabled",
-                titleKey = "morphe_word_tap_enabled_title",
-            ),
-            SwitchPreference(
-                "morphe_caption_word_auto_pause",
-                titleKey = "morphe_word_auto_pause_title",
-            ),
-            SwitchPreference(
-                "morphe_caption_word_use_ai",
-                titleKey = "morphe_word_use_ai_title",
+            modPref("morphe_caption_api_test_btn", "CaptionApiTestPreference"),
+        )
+
+        val wordLookupCat = linkedSetOf<BasePreference>(
+            SwitchPreference("morphe_caption_word_tap_enabled", titleKey = "morphe_word_tap_enabled_title"),
+            SwitchPreference("morphe_caption_word_auto_pause", titleKey = "morphe_word_auto_pause_title"),
+            SwitchPreference("morphe_caption_word_use_ai", titleKey = "morphe_word_use_ai_title"),
+            ListPreference(
+                "morphe_caption_word_ai_provider",
+                titleKey = "morphe_word_ai_provider_title",
+                entriesKey = "morphe_word_ai_provider_entries",
+                entryValuesKey = "morphe_word_ai_provider_entry_values",
             ),
             TextPreference(
                 "morphe_caption_word_ai_api_key",
@@ -179,14 +211,49 @@ val captionsPatch = patch(
                 titleKey = "morphe_word_ai_prompt_title",
                 summaryKey = "morphe_word_ai_prompt_summary",
             ),
+            seekBarPreference("morphe_caption_word_popup_scale", selectable = true),
+            seekBarPreference("morphe_caption_word_popup_opacity", selectable = true),
+            modPref("morphe_caption_vocabulary_btn", "CaptionVocabularyPreference"),
+            modPref("morphe_caption_clear_cache_btn", "CaptionClearCachePreference", summary = false),
         )
+
+        // Populate Your Mods -> Dual Captions (Page 2)
+        PreferenceScreen.YOUR_MODS_CAPTIONS.addPreferences(
+            modsCategory("morphe_your_mods_captions_unified", unifiedControls),
+            modsCategory("morphe_your_mods_captions_anim", animationsCat),
+            modsCategory("morphe_your_mods_captions_ai", translationApi),
+            modsCategory("morphe_your_mods_captions_words", wordLookupCat),
+        )
+
+        // Populate Your Mods -> Data Usage ("استهلاكك", Page 3)
+        PreferenceScreen.YOUR_MODS_USAGE.addPreferences(
+            modsCategory(
+                "morphe_your_mods_usage_overview",
+                linkedSetOf(
+                    modPref("morphe_usage_summary_card", "DataUsageSummaryPreference", summary = false),
+                    SwitchPreference("morphe_data_usage_tracking_enabled", summary = true),
+                ),
+            ),
+            modsCategory(
+                "morphe_your_mods_usage_controls",
+                linkedSetOf(
+                    ListPreference(
+                        "morphe_data_usage_mobile_limit_mb",
+                        titleKey = "morphe_data_usage_mobile_limit_mb_title",
+                        entriesKey = "morphe_data_usage_limit_entries",
+                        entryValuesKey = "morphe_data_usage_limit_entry_values",
+                    ),
+                    modPref("morphe_usage_reset_pref", "DataUsageResetPreference"),
+                ),
+            ),
+        )
+
         val presentation = take(
-            "morphe_caption_appearance_editor",
             "morphe_stable_caption_blocks",
             "morphe_captions_in_pip",
             "morphe_captions_in_miniplayer",
             "morphe_hide_captions_on_fullscreen_drag",
-        ) + SwitchPreference("morphe_dual_captions_button")
+        )
         val copyTranscript = take(
             "morphe_copy_transcript",
             "morphe_copy_transcript_timestamps",
@@ -209,6 +276,7 @@ val captionsPatch = patch(
         infoSections += listOf("playback", "limitations")
 
         PreferenceScreen.CAPTIONS.addPreferences(
+            modPref("morphe_open_your_mods_captions", "OpenYourModsCaptionsPreference"),
             screenInfoPreferenceCategory(
                 key = "morphe_captions_about",
                 preferences = infoSections.mapTo(linkedSetOf()) { section ->
@@ -222,7 +290,6 @@ val captionsPatch = patch(
             category("morphe_caption_visibility_group", visibility),
             category("morphe_captions_presentation", presentation),
             category("morphe_captions_languages", languages),
-            category("morphe_caption_translation_api", translationApi),
             PreferenceScreenPreference(
                 key = "morphe_captions_advanced",
                 sorting = PreferenceScreenPreference.Sorting.UNSORTED,

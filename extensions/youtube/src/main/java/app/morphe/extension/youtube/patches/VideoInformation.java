@@ -511,6 +511,7 @@ public final class VideoInformation extends BaseVideoInformation {
         if (changed) {
             Logger.printDebug(() -> "New video ID: " + newlyLoadedVideoId);
             LocalQueuePatch.onVideoChanged(newlyLoadedVideoId);
+            app.morphe.extension.youtube.patches.DataUsageTracker.sampleOnVideoChange();
             onVideoIdChange.invoke(newlyLoadedVideoId);
         }
         if (changed || firstPublication) NekoCap.observe(getVideoId());

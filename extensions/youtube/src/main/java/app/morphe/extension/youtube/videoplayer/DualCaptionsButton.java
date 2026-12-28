@@ -65,6 +65,7 @@ public final class DualCaptionsButton {
 
     public static void refreshState() {
         try {
+            app.morphe.extension.youtube.patches.DataUsageTracker.maybeSample();
             ImageView button = buttonRef.get();
             if (button != null) {
                 PlayerOverlayButton.setToggleState(button, CaptionTracks.isDualCaptionsActive());

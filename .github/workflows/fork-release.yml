@@ -44,8 +44,8 @@ jobs:
       - name: Check string resources
         run: ./gradlew :patches:checkStringResources --no-daemon
 
-      - name: Run caption & codec unit tests
-        run: ./gradlew :extensions:youtube:testDebugUnitTest --tests "*Caption*" --tests "*CodecDataSaver*" --no-daemon
+      - name: Run caption, codec & data-usage unit tests
+        run: ./gradlew :extensions:youtube:testDebugUnitTest --tests "*Caption*" --tests "*CodecDataSaver*" --tests "*DataUsage*" --no-daemon
 
       # Run generatePatchesList before buildAndroid because buildAndroid adds classes.dex in place.
       - name: Generate patches list
@@ -74,7 +74,7 @@ jobs:
           FILE_NAME: ${{ steps.mpp.outputs.name }}
         run: |
           CREATED_AT=$(date -u +"%Y-%m-%dT%H:%M:%S")
-          NOTES="## [${VERSION}](https://github.com/${REPO}/releases/tag/v${VERSION}) ($(date -u +"%Y-%m-%d"))\n\nMorphe Dual Captions & AV1 v${VERSION}: Distinct bundle name in Morphe Manager, restored Morphe's official Video Quality control completely untouched (removed all data-saver/resolution caps and quality overrides), kept 4-tab Language Reactor studio (Control + A-B Shadowing Loop, 6 Style presets, AI & API with 11 providers, Codec tab with Smart Save AV1->VP9->AVC & Force AV1), Word popup with slow TTS (0.65x), replay 3s, Markdown/RTL formatting, quick AI follow-ups, LRU cache, and Vocabulary Flashcards."
+          NOTES="## [${VERSION}](https://github.com/${REPO}/releases/tag/v${VERSION}) ($(date -u +"%Y-%m-%d"))\n\nMorphe Dual Captions & AV1 v${VERSION}: New top-level Your Mods (تعديلاتك) hub with 3 dedicated pages: (1) Codec Mods (Video + Audio with Most Efficient AV1->VP9->AVC & Opus->HE-AAC->AAC, Force AV1, Force Opus, heavy audio blocker, HDR; official video quality patch 100% untouched), (2) Unified Dual Captions (same settings for regular videos & Shorts, 11 AI providers, Word AI + flashcards, 8 smooth animation styles + duration/pulse/spring toggles, live API test, clear cache), and (3) Data Usage (استهلاكك) lightweight TrafficStats tracker with Wi-Fi vs Mobile breakdown, 7-day chart, monthly alert & report copy. Plus lag-free debounced in-player quick sheet fixing the Primary/Dual mode tap hitch."
           jq --arg created "${CREATED_AT}" \
              --arg desc "$(printf '%b' "${NOTES}")" \
              --arg url "https://github.com/${REPO}/releases/download/v${VERSION}/${FILE_NAME}" \
@@ -93,7 +93,7 @@ jobs:
           else
             gh release create "v${VERSION}" "${MPP_FILE}" \
               --title "v${VERSION}" \
-              --notes "Morphe Dual Captions & AV1 v${VERSION}: Distinct bundle name in Morphe Manager, restored Morphe's official Video Quality control completely untouched (removed all data-saver/resolution caps and quality overrides), kept 4-tab Language Reactor studio (Control + A-B Shadowing Loop, 6 Style presets, AI & API with 11 providers, Codec tab with Smart Save AV1->VP9->AVC & Force AV1), Word popup with slow TTS (0.65x), replay 3s, Markdown/RTL formatting, quick AI follow-ups, LRU cache, and Vocabulary Flashcards."
+              --notes "Morphe Dual Captions & AV1 v${VERSION}: Top-level Your Mods (تعديلاتك) hub with Codecs (Video + Audio Most Efficient), Unified Dual Captions (Video & Shorts + 8 animations + AI + flashcards), lightweight Data Usage (استهلاكك) tracker, and lag-free debounced quick sheet."
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

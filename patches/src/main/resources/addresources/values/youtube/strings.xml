@@ -3327,11 +3327,106 @@ Tap here to open OpenRouter.ai"</string>
     <string name="morphe_word_flashcard_tap">Tap card to reveal translation</string>
     <string name="morphe_word_flashcard_again">Review again</string>
     <string name="morphe_word_flashcard_know">Got it ✓</string>
-    <string name="morphe_video_codec_entry_smart_save">Smart Save (AV1 → VP9 → AVC)</string>
+    <string name="morphe_video_codec_entry_smart_save">Most Efficient (AV1 → VP9 → AVC)</string>
     <string name="morphe_codec_panel_status_title">Live codec status</string>
     <string name="morphe_codec_panel_mode_title">Video codec priority</string>
     <string name="morphe_codec_panel_autofallback_title">Auto-fallback if AV1 is unavailable (recommended)</string>
-    <string name="morphe_codec_panel_quality_note">Video resolution is controlled by Morphe\'s official Video quality settings.</string>
+    <string name="morphe_codec_panel_quality_note">Video resolution stays under Morphe\'s official Video quality settings.</string>
     <string name="morphe_codec_panel_apply">Apply codec settings</string>
     <string name="morphe_codec_panel_applied_toast">Codec settings saved — applies to next video or restart</string>
+
+    <!-- Your Mods top-level menu & 3 sub-screens -->
+    <string name="morphe_your_mods_group_title">Your Mods</string>
+    <string name="morphe_your_mods_screen_title">Your Mods</string>
+    <string name="morphe_your_mods_codecs_title">Codec Mods</string>
+    <string name="morphe_your_mods_codecs_summary">Video &amp; audio codecs, Most Efficient (AV1/Opus), Force AV1, HDR</string>
+    <string name="morphe_your_mods_captions_title">Dual Captions</string>
+    <string name="morphe_your_mods_captions_summary">Unified video &amp; Shorts subtitles, AI providers, word popup, animations</string>
+    <string name="morphe_your_mods_usage_title">Data Usage</string>
+    <string name="morphe_your_mods_usage_summary">Lightweight Wi-Fi &amp; mobile data tracker, daily chart, monthly alert</string>
+    <string name="morphe_open_your_mods_captions_title">Open Your Mods → Dual Captions</string>
+    <string name="morphe_open_your_mods_captions_summary">Dual subtitles, 11 AI providers, word lookup, flashcards &amp; animations live here</string>
+
+    <!-- Your Mods: Codecs (Video + Audio) -->
+    <string name="morphe_your_mods_codec_status_title">Hardware &amp; Software Decoder Status</string>
+    <string name="morphe_your_mods_codec_status_summary">Tap to refresh detected AV1, VP9, Opus, and AAC decoders</string>
+    <string name="morphe_your_mods_video_codec_cat_title">Video Codec</string>
+    <string name="morphe_your_mods_audio_codec_cat_title">Audio Codec</string>
+    <string name="morphe_your_mods_hdr_cat_title">HDR</string>
+    <string name="morphe_audio_codec_title">Audio codec priority</string>
+    <string name="morphe_audio_codec_entry_smart_save">Most Efficient (Opus → HE-AAC → AAC)</string>
+    <string name="morphe_audio_codec_entry_opus" translatable="false">Opus</string>
+    <string name="morphe_audio_codec_entry_aac" translatable="false">AAC (MP4A)</string>
+    <string name="morphe_audio_codec_entry_default">Default</string>
+    <string name="morphe_force_opus_audio_title">Force Opus audio</string>
+    <string name="morphe_force_opus_audio_summary">Prefer lower-bitrate Opus audio whenever available, with automatic AAC fallback</string>
+    <string name="morphe_disable_heavy_audio_title">Block heavy surround/lossless audio</string>
+    <string name="morphe_disable_heavy_audio_summary">Blocks AC-3, E-AC-3, and FLAC streams to save mobile data and battery</string>
+
+    <!-- Your Mods: Unified Dual Captions & Animations -->
+    <string name="morphe_your_mods_captions_unified_title">Unified Controls (Video &amp; Shorts)</string>
+    <string name="morphe_your_mods_captions_anim_title">Animations &amp; Transitions</string>
+    <string name="morphe_your_mods_captions_ai_title">AI &amp; Translation Providers</string>
+    <string name="morphe_your_mods_captions_words_title">Tap-to-Translate &amp; Flashcards</string>
+    <string name="morphe_unified_shorts_captions_title">Use same caption settings for Shorts</string>
+    <string name="morphe_unified_shorts_captions_summary">Applies your regular auto-caption preference to Shorts automatically</string>
+    <string name="morphe_caption_anim_style_title">Caption animation style</string>
+    <string name="morphe_caption_anim_none">None</string>
+    <string name="morphe_caption_anim_fade">Smooth Fade</string>
+    <string name="morphe_caption_anim_slide_up">Slide Up</string>
+    <string name="morphe_caption_anim_slide_down">Slide Down</string>
+    <string name="morphe_caption_anim_pop">Pop Scale</string>
+    <string name="morphe_caption_anim_reveal">Smooth Reveal</string>
+    <string name="morphe_caption_anim_bounce">Spring Bounce</string>
+    <string name="morphe_caption_anim_focus">Cinematic Focus</string>
+    <string name="morphe_caption_anim_duration_ms_title">Animation duration</string>
+    <string name="morphe_caption_anim_on_change_title">Animate subtitle line changes</string>
+    <string name="morphe_caption_anim_on_change_summary">Smooth transition every time a caption line updates</string>
+    <string name="morphe_caption_anim_word_pulse_title">Word popup &amp; tap pulse animation</string>
+    <string name="morphe_caption_anim_word_pulse_summary">Gentle spring effect when tapping words or opening word lookup</string>
+    <string name="morphe_caption_anim_panel_spring_title">Quick panel entrance animation</string>
+    <string name="morphe_caption_anim_panel_spring_summary">Smooth scale-and-fade when opening in-player dialogs</string>
+    <string name="morphe_caption_api_test_btn_title">Test translation provider now</string>
+    <string name="morphe_caption_api_test_btn_summary">Sends a short test phrase using your saved provider &amp; key</string>
+    <string name="morphe_word_ai_provider_title">Dedicated Word AI provider</string>
+    <string name="morphe_word_ai_provider_same">Same as main provider</string>
+    <string name="morphe_caption_word_popup_scale_title">Word popup text scale</string>
+    <string name="morphe_caption_word_popup_opacity_title">Word popup background opacity</string>
+    <string name="morphe_caption_vocabulary_btn_title">Saved Vocabulary &amp; Flashcards</string>
+    <string name="morphe_caption_vocabulary_btn_summary">Review saved words, quiz flashcards, or export JSON/TSV</string>
+    <string name="morphe_caption_clear_cache_btn_title">Clear translation cache</string>
+
+    <!-- Your Mods: Data Usage ("استهلاكك") -->
+    <string name="morphe_your_mods_usage_overview_title">Usage Overview</string>
+    <string name="morphe_your_mods_usage_controls_title">Limits &amp; Reset</string>
+    <string name="morphe_usage_summary_card_title">Open Detailed Data Usage Report</string>
+    <string name="morphe_data_usage_tracking_enabled_title">Enable lightweight usage tracking</string>
+    <string name="morphe_data_usage_tracking_enabled_summary">Uses Android TrafficStats lazily with zero background timers or battery drain</string>
+    <string name="morphe_data_usage_mobile_limit_mb_title">Monthly mobile data alert limit</string>
+    <string name="morphe_usage_limit_off">Off</string>
+    <string name="morphe_usage_limit_500mb" translatable="false">500 MB</string>
+    <string name="morphe_usage_limit_1gb" translatable="false">1 GB</string>
+    <string name="morphe_usage_limit_2gb" translatable="false">2 GB</string>
+    <string name="morphe_usage_limit_5gb" translatable="false">5 GB</string>
+    <string name="morphe_usage_limit_10gb" translatable="false">10 GB</string>
+    <string name="morphe_usage_limit_20gb" translatable="false">20 GB</string>
+    <string name="morphe_usage_limit_50gb" translatable="false">50 GB</string>
+    <string name="morphe_usage_limit_100gb" translatable="false">100 GB</string>
+    <string name="morphe_usage_reset_pref_title">Reset usage counters</string>
+    <string name="morphe_usage_reset_pref_summary">Clears daily history and totals inside YouTube</string>
+    <string name="morphe_usage_today_total">Today</string>
+    <string name="morphe_usage_mobile_label">Mobile data</string>
+    <string name="morphe_usage_session_label">Current session</string>
+    <string name="morphe_usage_7days">Last 7 days</string>
+    <string name="morphe_usage_month">This month</string>
+    <string name="morphe_usage_all_time">All time</string>
+    <string name="morphe_usage_budget_label">Mobile budget</string>
+    <string name="morphe_usage_chart_title">Last 7 days chart</string>
+    <string name="morphe_usage_active_codecs">Active codecs (V / A)</string>
+    <string name="morphe_usage_est_1080">Est. at 1080p (read-only)</string>
+    <string name="morphe_usage_copy_report">Copy report</string>
+    <string name="morphe_usage_copied_toast">Usage report copied</string>
+    <string name="morphe_usage_reset_btn">Reset</string>
+    <string name="morphe_usage_reset_confirm">Clear all recorded Wi-Fi and mobile data statistics?</string>
+    <string name="morphe_usage_reset_done">Usage counters reset</string>
 </resources>

@@ -3122,11 +3122,96 @@ Mistral Nemo هو الخيار الأرخص، بينما توفر Gemma 4 أعل
   <string name="morphe_word_flashcard_tap">اضغط على البطاقة لإظهار الترجمة</string>
   <string name="morphe_word_flashcard_again">أعد مراجعتها</string>
   <string name="morphe_word_flashcard_know">عرفتها ✓</string>
-  <string name="morphe_video_codec_entry_smart_save">أوفر باقة ذكي (AV1 ← VP9 ← AVC)</string>
+  <string name="morphe_video_codec_entry_smart_save">الأوفر (AV1 ← VP9 ← AVC)</string>
   <string name="morphe_codec_panel_status_title">حالة الكودك الآن</string>
   <string name="morphe_codec_panel_mode_title">أولوية كودك الفيديو</string>
   <string name="morphe_codec_panel_autofallback_title">التبديل تلقائياً للتشفير المتاح لو AV1 غير موجود (مستحسن)</string>
   <string name="morphe_codec_panel_quality_note">التحكم في دقة الفيديو (1080p/720p/480p) متروك لإعدادات جودة الفيديو الرسمية في Morphe.</string>
   <string name="morphe_codec_panel_apply">تطبيق إعدادات الكودك</string>
   <string name="morphe_codec_panel_applied_toast">تم حفظ إعدادات الكودك — تطبق على الفيديو القادم أو عند إعادة التشغيل</string>
+
+  <!-- قائمة تعديلاتك والصفحات الثلاث -->
+  <string name="morphe_your_mods_group_title">تعديلاتك</string>
+  <string name="morphe_your_mods_screen_title">تعديلاتك</string>
+  <string name="morphe_your_mods_codecs_title">تعديلات الكودك</string>
+  <string name="morphe_your_mods_codecs_summary">كودك الفيديو والصوت، وضع الأوفر (AV1/Opus)، إجبار AV1 وHDR</string>
+  <string name="morphe_your_mods_captions_title">الترجمة المزدوجة</string>
+  <string name="morphe_your_mods_captions_summary">إعدادات موحّدة للفيديو والشورتس، الذكاء الاصطناعي، الكلمات والأنيميشن</string>
+  <string name="morphe_your_mods_usage_title">استهلاكك</string>
+  <string name="morphe_your_mods_usage_summary">حساب استهلاك الإنترنت والباقة والواي فاي بشكل خفيف مع رسم بياني وتنبيه</string>
+  <string name="morphe_open_your_mods_captions_title">افتح تعديلاتك ← الترجمة المزدوجة</string>
+  <string name="morphe_open_your_mods_captions_summary">الترجمة المزدوجة، الـ 11 مزوّد AI، ترجمة الكلمة، البطاقات والأنيميشن هنا</string>
+
+  <!-- تعديلات الكودك (الفيديو والصوت) -->
+  <string name="morphe_your_mods_codec_status_title">حالة مفككات التشفير (Hardware/Software)</string>
+  <string name="morphe_your_mods_codec_status_summary">اضغط لتحديث فحص AV1 وVP9 وOpus وAAC</string>
+  <string name="morphe_your_mods_video_codec_cat_title">كودك الفيديو</string>
+  <string name="morphe_your_mods_audio_codec_cat_title">كودك الصوت</string>
+  <string name="morphe_your_mods_hdr_cat_title">HDR</string>
+  <string name="morphe_audio_codec_title">أولوية كودك الصوت</string>
+  <string name="morphe_audio_codec_entry_smart_save">الأوفر (Opus ← HE-AAC ← AAC)</string>
+  <string name="morphe_audio_codec_entry_default">الافتراضي</string>
+  <string name="morphe_force_opus_audio_title">تفضيل وإجبار صوت Opus</string>
+  <string name="morphe_force_opus_audio_summary">يفضّل كودك Opus الأقل استهلاكاً مع الرجوع تلقائياً إلى AAC إن لم يتوفر</string>
+  <string name="morphe_disable_heavy_audio_title">حظر الصوت الثقيل (AC-3 / E-AC-3 / FLAC)</string>
+  <string name="morphe_disable_heavy_audio_summary">يمنع تدفقات الصوت الضخمة لتوفير باقة الإنترنت والبطارية</string>
+
+  <!-- الترجمة المزدوجة الموحّدة والأنيميشن -->
+  <string name="morphe_your_mods_captions_unified_title">إعدادات موحّدة (فيديو عادي وشورتس)</string>
+  <string name="morphe_your_mods_captions_anim_title">الأنيميشن والانتقالات</string>
+  <string name="morphe_your_mods_captions_ai_title">الذكاء الاصطناعي والترجمة (11 مزوّد)</string>
+  <string name="morphe_your_mods_captions_words_title">ترجمة الكلمة باللمس والبطاقات</string>
+  <string name="morphe_unified_shorts_captions_title">تطبيق نفس إعدادات الترجمة على الشورتس</string>
+  <string name="morphe_unified_shorts_captions_summary">يوحّد سلوك الترجمة التلقائية بين الفيديو العريض والشورتس تلقائياً</string>
+  <string name="morphe_caption_anim_style_title">نوع أنيميشن الترجمة</string>
+  <string name="morphe_caption_anim_none">بدون</string>
+  <string name="morphe_caption_anim_fade">تلاشي ناعم (Fade)</string>
+  <string name="morphe_caption_anim_slide_up">انزلاق لأعلى</string>
+  <string name="morphe_caption_anim_slide_down">انزلاق لأسفل</string>
+  <string name="morphe_caption_anim_pop">تكبير مرن (Pop)</string>
+  <string name="morphe_caption_anim_reveal">كشف ناعم (Reveal)</string>
+  <string name="morphe_caption_anim_bounce">ارتداد لطيف (Bounce)</string>
+  <string name="morphe_caption_anim_focus">تركيز سينمائي (Focus)</string>
+  <string name="morphe_caption_anim_duration_ms_title">سرعة ومدة الأنيميشن</string>
+  <string name="morphe_caption_anim_on_change_title">تفعيل أنيميشن تغيير السطر</string>
+  <string name="morphe_caption_anim_on_change_summary">يعمل بانتقال ناعم كلما ظهر سطر ترجمة جديد</string>
+  <string name="morphe_caption_anim_word_pulse_title">أنيميشن لمس الكلمة ونافذة المعنى</string>
+  <string name="morphe_caption_anim_word_pulse_summary">حركة ارتداد خفيفة عند الضغط على كلمة أو فتح نافذة الترجمة</string>
+  <string name="morphe_caption_anim_panel_spring_title">أنيميشن فتح لوحة التحكم السريعة</string>
+  <string name="morphe_caption_anim_panel_spring_summary">دخول ناعم وسريع عند الضغط على أيقونة الترجمة داخل الفيديو</string>
+  <string name="morphe_caption_api_test_btn_title">اختبار مزوّد الترجمة الآن</string>
+  <string name="morphe_caption_api_test_btn_summary">يرسل جملة تجريبية للتأكد من صحة المفتاح والإعدادات</string>
+  <string name="morphe_word_ai_provider_title">مزوّد AI مخصص لشرح الكلمات</string>
+  <string name="morphe_word_ai_provider_same">نفس المزوّد الرئيسي</string>
+  <string name="morphe_caption_word_popup_scale_title">حجم خط نافذة ترجمة الكلمة</string>
+  <string name="morphe_caption_word_popup_opacity_title">شفافية خلفية نافذة الكلمة</string>
+  <string name="morphe_caption_vocabulary_btn_title">المفردات المحفوظة والبطاقات التعليمية</string>
+  <string name="morphe_caption_vocabulary_btn_summary">مراجعة الكلمات المحفوظة، اختبار البطاقات، أو التصدير JSON/TSV</string>
+  <string name="morphe_caption_clear_cache_btn_title">مسح كاش الترجمة</string>
+
+  <!-- استهلاكك -->
+  <string name="morphe_your_mods_usage_overview_title">ملخص الاستهلاك</string>
+  <string name="morphe_your_mods_usage_controls_title">حدود الباقة وإعادة الضبط</string>
+  <string name="morphe_usage_summary_card_title">فتح تقرير الاستهلاك التفصيلي</string>
+  <string name="morphe_data_usage_tracking_enabled_title">تفعيل حساب الاستهلاك الخفيف</string>
+  <string name="morphe_data_usage_tracking_enabled_summary">يستخدم TrafficStats المدمج عند اللزوم بدون أي خدمات خلفية أو استهلاك بطارية</string>
+  <string name="morphe_data_usage_mobile_limit_mb_title">حد تنبيه باقة الموبايل الشهري</string>
+  <string name="morphe_usage_limit_off">مقفول</string>
+  <string name="morphe_usage_reset_pref_title">تصفير عدّادات الاستهلاك</string>
+  <string name="morphe_usage_reset_pref_summary">يمسح السجل اليومي والإجمالي المحفوظ داخل YouTube</string>
+  <string name="morphe_usage_today_total">اليوم</string>
+  <string name="morphe_usage_mobile_label">باقة الموبايل</string>
+  <string name="morphe_usage_session_label">الجلسة الحالية</string>
+  <string name="morphe_usage_7days">آخر 7 أيام</string>
+  <string name="morphe_usage_month">هذا الشهر</string>
+  <string name="morphe_usage_all_time">الإجمالي الكلي</string>
+  <string name="morphe_usage_budget_label">استهلاك الباقة الشهرية</string>
+  <string name="morphe_usage_chart_title">رسم بياني لآخر 7 أيام</string>
+  <string name="morphe_usage_active_codecs">الكودك النشط (فيديو / صوت)</string>
+  <string name="morphe_usage_est_1080">تقدير عند 1080p (للعرض فقط)</string>
+  <string name="morphe_usage_copy_report">نسخ التقرير</string>
+  <string name="morphe_usage_copied_toast">تم نسخ تقرير الاستهلاك</string>
+  <string name="morphe_usage_reset_btn">تصفير</string>
+  <string name="morphe_usage_reset_confirm">هل تريد مسح جميع إحصائيات الواي فاي وباقة الموبايل؟</string>
+  <string name="morphe_usage_reset_done">تم تصفير عدّادات الاستهلاك</string>
 </resources>

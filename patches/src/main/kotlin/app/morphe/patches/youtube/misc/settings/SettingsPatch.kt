@@ -473,11 +473,52 @@ object PreferenceScreen : BasePreferenceScreen(
 ) {
     // Groups and the screens of a group are shown in the order they are declared.
     // If no preferences are added to a screen, the screen will not be added to the settings.
+    private val YOUR_MODS = Group("morphe_settings_group_your_mods", titleKey = "morphe_your_mods_group_title")
     private val CONTENT = Group("morphe_settings_group_content")
     private val PLAYBACK = Group("morphe_settings_group_playback")
     private val INTEGRATIONS = Group("morphe_settings_group_integrations")
     private val APP = Group("morphe_settings_group_app")
     val MISCELLANEOUS = Group("morphe_settings_group_miscellaneous", titleKey = "morphe_misc_screen_title")
+
+    val YOUR_MODS_SCREEN = rootScreen(
+        key = "morphe_your_mods_screen",
+        icon = "appearance",
+        titleKey = "morphe_your_mods_screen_title",
+        sorting = Sorting.UNSORTED,
+        group = YOUR_MODS
+    )
+    val YOUR_MODS_CODECS = Screen(
+        key = "morphe_your_mods_codecs_screen",
+        titleKey = "morphe_your_mods_codecs_title",
+        summaryKey = "morphe_your_mods_codecs_summary",
+        icon = "@drawable/morphe_settings_screen_video",
+        iconBold = "@drawable/morphe_settings_screen_video_bold",
+        layout = "@layout/preference_with_icon",
+        sorting = Sorting.UNSORTED,
+        parent = YOUR_MODS_SCREEN
+    )
+    val YOUR_MODS_CAPTIONS = Screen(
+        key = "morphe_your_mods_captions_screen",
+        titleKey = "morphe_your_mods_captions_title",
+        summaryKey = "morphe_your_mods_captions_summary",
+        icon = "@drawable/yt_outline_closed_caption_vd_theme_24",
+        iconBold = if (is_20_31_or_greater) "@drawable/yt_outline_experimental_closed_captions_vd_theme_24"
+        else "@drawable/yt_outline_closed_caption_vd_theme_24",
+        layout = "@layout/preference_with_icon",
+        sorting = Sorting.UNSORTED,
+        parent = YOUR_MODS_SCREEN
+    )
+    val YOUR_MODS_USAGE = Screen(
+        key = "morphe_your_mods_usage_screen",
+        titleKey = "morphe_your_mods_usage_title",
+        summaryKey = "morphe_your_mods_usage_summary",
+        icon = "@drawable/yt_outline_info_circle_vd_theme_24",
+        iconBold = if (is_20_31_or_greater) "@drawable/yt_outline_experimental_info_circle_vd_theme_24"
+        else "@drawable/yt_outline_info_circle_vd_theme_24",
+        layout = "@layout/preference_with_icon",
+        sorting = Sorting.UNSORTED,
+        parent = YOUR_MODS_SCREEN
+    )
 
     val CODECS = rootScreen(
         key = "morphe_codecs_screen",

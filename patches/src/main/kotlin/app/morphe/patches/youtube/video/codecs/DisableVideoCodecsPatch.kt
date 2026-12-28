@@ -29,7 +29,7 @@ private const val EXTENSION_CLASS =
 
 val disableVideoCodecsPatch = patch(
     name = "Disable video codecs",
-    description = "Adds top-level Codec settings: Smart Save (AV1 -> VP9 -> AVC fallback), Force AV1 (even without hardware decoding), VP9/AVC selector, and HDR controls. Video resolution stays under Morphe's official quality patch.",
+    description = "Adds Video & Audio Codec settings under Your Mods (Most Efficient AV1->VP9->AVC & Opus->AAC, Force AV1 even without hardware decoding, VP9/AVC/Opus/AAC selectors, heavy audio blocker, and HDR controls). Video resolution stays under Morphe's official quality patch.",
 ) {
     dependsOn(
         sharedExtensionPatch,
@@ -39,18 +39,52 @@ val disableVideoCodecsPatch = patch(
     compatibleWith(COMPATIBILITY_YOUTUBE)
 
     execute {
-        PreferenceScreen.CODECS.addPreferences(
+        PreferenceScreen.YOUR_MODS_CODECS.addPreferences(
             noTitleUnsortedPreferenceCategory(
-                SwitchPreference("morphe_force_av1_codec", summary = true),
-                ListPreference(
-                    key = "morphe_video_codec",
-                    tag = "app.morphe.extension.youtube.settings.preference.VideoCodecListPreference"
+                app.morphe.patches.shared.misc.settings.preference.NonInteractivePreference(
+                    key = "morphe_your_mods_codec_status",
+                    titleKey = "morphe_your_mods_codec_status_title",
+                    summaryKey = "morphe_your_mods_codec_status_summary",
+                    tag = "app.morphe.extension.youtube.settings.preference.mods.CodecStatusPreference",
+                    selectable = true,
                 ),
-                SwitchPreference("morphe_force_av1_strict", summary = true),
             ),
-            noTitleUnsortedPreferenceCategory(
-                SwitchPreference("morphe_disable_hdr_video"),
-                SwitchPreference("morphe_force_hdr_video", summary = true),
+            app.morphe.patches.shared.misc.settings.preference.PreferenceCategory(
+                key = "morphe_your_mods_video_codec_cat",
+                titleKey = "morphe_your_mods_video_codec_cat_title",
+                sorting = app.morphe.patches.shared.misc.settings.preference.PreferenceScreenPreference.Sorting.UNSORTED,
+                preferences = linkedSetOf(
+                    ListPreference(
+                        key = "morphe_video_codec",
+                        tag = "app.morphe.extension.youtube.settings.preference.VideoCodecListPreference"
+                    ),
+                    SwitchPreference("morphe_force_av1_codec", summary = true),
+                    SwitchPreference("morphe_force_av1_strict", summary = true),
+                ),
+            ),
+            app.morphe.patches.shared.misc.settings.preference.PreferenceCategory(
+                key = "morphe_your_mods_audio_codec_cat",
+                titleKey = "morphe_your_mods_audio_codec_cat_title",
+                sorting = app.morphe.patches.shared.misc.settings.preference.PreferenceScreenPreference.Sorting.UNSORTED,
+                preferences = linkedSetOf(
+                    ListPreference(
+                        key = "morphe_audio_codec",
+                        titleKey = "morphe_audio_codec_title",
+                        entriesKey = "morphe_audio_codec_entries",
+                        entryValuesKey = "morphe_audio_codec_entry_values",
+                    ),
+                    SwitchPreference("morphe_force_opus_audio", summary = true),
+                    SwitchPreference("morphe_disable_heavy_audio", summary = true),
+                ),
+            ),
+            app.morphe.patches.shared.misc.settings.preference.PreferenceCategory(
+                key = "morphe_your_mods_hdr_cat",
+                titleKey = "morphe_your_mods_hdr_cat_title",
+                sorting = app.morphe.patches.shared.misc.settings.preference.PreferenceScreenPreference.Sorting.UNSORTED,
+                preferences = linkedSetOf(
+                    SwitchPreference("morphe_disable_hdr_video"),
+                    SwitchPreference("morphe_force_hdr_video", summary = true),
+                ),
             ),
         )
 

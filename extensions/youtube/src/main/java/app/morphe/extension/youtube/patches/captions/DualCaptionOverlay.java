@@ -199,6 +199,8 @@ public final class DualCaptionOverlay extends ViewGroup {
         secondary.setVisibility(second.isEmpty() ? GONE : hiddenForSpace ? INVISIBLE : VISIBLE);
         final boolean firstChanged = primary.configure(first, paint, main, style, main.lineColor(nativeLine), resetFirst);
         final boolean secondChanged = secondary.configure(second, paint, companion, style, companion.lineColor(nativeLine), resetSecond);
+        if (firstChanged && !first.isEmpty()) CaptionAnimator.animateCaption(primary);
+        if (secondChanged && !second.isEmpty() && !hiddenForSpace) CaptionAnimator.animateCaption(secondary);
         // The row already knows when its identity, text or metrics changed.
         if (held == primary && firstChanged || held == secondary && secondChanged) held = null;
         return firstChanged || secondChanged;

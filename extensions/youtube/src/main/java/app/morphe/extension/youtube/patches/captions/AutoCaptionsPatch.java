@@ -85,6 +85,7 @@ public class AutoCaptionsPatch {
 
     private static AutoCaptionsStyle style(boolean shorts) {
         AutoCaptionsStyle regular = Settings.AUTO_CAPTIONS_STYLE.get();
+        if (shorts && Settings.UNIFIED_SHORTS_CAPTIONS.get()) return regular;
         return shorts ? Settings.SHORTS_AUTO_CAPTIONS_STYLE.get().resolve(regular) : regular;
     }
 

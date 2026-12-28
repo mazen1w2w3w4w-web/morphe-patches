@@ -566,10 +566,12 @@ public final class CaptionTracks {
     static void setDualCaptionsEnabled(boolean enabled) {
         SelectionOwner owner;
         AcceptedSource previous;
+        boolean changed;
         synchronized (CaptionTracks.class) {
             owner = installedSelection == null ? null : installedSelection.owner;
-            if (!enabled) rememberPrimary();
-            Settings.DUAL_CAPTIONS_ENABLED.save(enabled);
+            changed = Settings.DUAL_CAPTIONS_ENABLED.get() != enabled;
+            if (!enabled && changed) rememberPrimary();
+            if (changed) Settings.DUAL_CAPTIONS_ENABLED.save(enabled);
             previous = acceptedSource;
             // Revoke external work before native reselection, which may be delayed or reentrant.
             if (!enabled && installedSelection != null) {
@@ -579,7 +581,9 @@ public final class CaptionTracks {
             }
         }
 
-        refreshCaptionSelection(owner);
+        if (changed) {
+            refreshCaptionSelection(owner);
+        }
         // Never read a different player's position to resume a cached document.
         var player = owner == null ? null : owner.catalog.player;
         final long time = previous == null || player != null && !VideoInformation.isForegroundCaptionPlayer(player.get())
@@ -596,8 +600,8 @@ public final class CaptionTracks {
         }
         if (next != null) startUploads(owner.handler.get(), next);
         // A cached styled track may already be selected, including when both outputs are translations.
-        if (enabled) reloadUploaded(owner, null);
-        controlsChanged();
+        if (enabled && changed) reloadUploaded(owner, null);
+        Utils.runOnMainThread(CaptionTracks::controlsChanged);
     }
 
     /** Public helper for the player top-bar button and quick control panel. */
@@ -615,10 +619,31 @@ public final class CaptionTracks {
         return next;
     }
 
-    /** Applies a primary/secondary language update and refreshes the active caption session. */
+    /** Applies a primary/secondary language update and refreshes the active caption session without redundant disk writes. */
     public static void applyLanguagesAndMode(String primaryOrder, String secondaryLanguage, boolean dualOn) {
-        Settings.CAPTION_LANGUAGE_ORDER.save(primaryOrder);
-        Settings.SECONDARY_CAPTION_LANGUAGE.save(secondaryLanguage);
+        boolean langChanged = !primaryOrder.equals(Settings.CAPTION_LANGUAGE_ORDER.get())
+                || !secondaryLanguage.equals(Settings.SECONDARY_CAPTION_LANGUAGE.get());
+        if (!primaryOrder.equals(Settings.CAPTION_LANGUAGE_ORDER.get())) {
+            Settings.CAPTION_LANGUAGE_ORDER.save(primaryOrder);
+        }
+        if (!secondaryLanguage.equals(Settings.SECONDARY_CAPTION_LANGUAGE.get())) {
+            Settings.SECONDARY_CAPTION_LANGUAGE.save(secondaryLanguage);
+        }
+        if (langChanged && dualOn == Settings.DUAL_CAPTIONS_ENABLED.get()) {
+            // Languages changed while staying in the same toggle state: refresh delivery cleanly.
+            SelectionOwner owner;
+            synchronized (CaptionTracks.class) {
+                owner = installedSelection == null ? null : installedSelection.owner;
+                if (installedSelection != null) {
+                    invalidateTranslation();
+                    resolveDelivery(installedSelection);
+                }
+            }
+            refreshCaptionSelection(owner);
+            if (dualOn) reloadUploaded(owner, null);
+            Utils.runOnMainThread(CaptionTracks::controlsChanged);
+            return;
+        }
         setDualCaptionsEnabled(dualOn);
     }
 
