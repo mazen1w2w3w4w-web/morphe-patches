@@ -600,6 +600,43 @@ public final class CaptionTracks {
         controlsChanged();
     }
 
+    /** Public helper for the player top-bar button and quick control panel. */
+    public static boolean isDualCaptionsActive() {
+        return dualEnabled();
+    }
+
+    /** Toggles dual captions on/off from the player bar (e.g. long-press). */
+    public static boolean toggleDualCaptionsQuick() {
+        boolean next = !Settings.DUAL_CAPTIONS_ENABLED.get();
+        if (next && !CaptionLanguage.hasSecondaryPreference(Settings.SECONDARY_CAPTION_LANGUAGE.get())) {
+            Settings.SECONDARY_CAPTION_LANGUAGE.save("en");
+        }
+        setDualCaptionsEnabled(next);
+        return next;
+    }
+
+    /** Applies a primary/secondary language update and refreshes the active caption session. */
+    public static void applyLanguagesAndMode(String primaryOrder, String secondaryLanguage, boolean dualOn) {
+        Settings.CAPTION_LANGUAGE_ORDER.save(primaryOrder);
+        Settings.SECONDARY_CAPTION_LANGUAGE.save(secondaryLanguage);
+        setDualCaptionsEnabled(dualOn);
+    }
+
+    /** Redraws caption overlay immediately after appearance/opacity/position slider changes. */
+    public static void refreshCaptionAppearance() {
+        refreshAppearance();
+        AcceptedSource source;
+        synchronized (CaptionTracks.class) {
+            source = acceptedSource;
+        }
+        if (source != null) source.redraw();
+    }
+
+    /** Registers or removes a listener invoked whenever dual-caption state changes. */
+    public static void observeDualCaptionControls(Runnable listener, boolean attached) {
+        observeControls(listener, attached);
+    }
+
     @Nullable
     static synchronized SelectionOwner selectionForVideo(String id) {
         return isSelectedVideo(id) ? installedSelection.owner : null;

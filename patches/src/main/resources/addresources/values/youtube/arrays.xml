@@ -1579,4 +1579,20 @@
         <item>custom</item>
         <item>ambient</item>
     </string-array>
+
+    <!-- layout.captions.captionsPatch -->
+    <string-array name="morphe_caption_translate_provider_entries">
+        <item>@string/morphe_caption_translate_provider_google_edge</item>
+        <item>DeepL API</item>
+        <item>Google Gemini API</item>
+        <item>@string/morphe_caption_translate_provider_openai</item>
+        <item>LibreTranslate</item>
+    </string-array>
+    <string-array name="morphe_caption_translate_provider_entry_values">
+        <item>GOOGLE_EDGE</item>
+        <item>DEEPL</item>
+        <item>GEMINI</item>
+        <item>OPENAI_COMPATIBLE</item>
+        <item>LIBRETRANSLATE</item>
+    </string-array>
 </resources>

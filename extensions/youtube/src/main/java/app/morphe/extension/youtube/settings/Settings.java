@@ -67,6 +67,7 @@ import app.morphe.extension.youtube.patches.ChangeHeaderPatch.HeaderLogo;
 import app.morphe.extension.youtube.patches.ChangePipActionsPatch.PipAction;
 import app.morphe.extension.youtube.patches.ChangeStartPagePatch.StartPage;
 import app.morphe.extension.youtube.patches.ChatTranslator.TranslationProvider;
+import app.morphe.extension.youtube.patches.captions.CaptionTranslateProvider;
 import app.morphe.extension.youtube.patches.ClassicSubscriptionsLayoutPatch;
 import app.morphe.extension.youtube.patches.CustomSeekbarThumbPatch.ThumbScaleType;
 import app.morphe.extension.youtube.patches.DisableContinueWatchingPromptPatch.ContinueWatchingPromptMode;
@@ -701,7 +702,7 @@ public class Settings extends SharedYouTubeSettings {
     public static final StringSetting CAPTION_FALLBACK_LANGUAGE_1 = new StringSetting("morphe_caption_fallback_language_1", "off", true);
     public static final StringSetting CAPTION_FALLBACK_LANGUAGE_2 = new StringSetting("morphe_caption_fallback_language_2", "off", true);
     public static final StringSetting CAPTION_LANGUAGE_ORDER =
-            new StringSetting("morphe_caption_language_order", "legacy", true);
+            new StringSetting("morphe_caption_language_order", "ar", true);
     public static final StringSetting CAPTION_FAVORITES =
             new StringSetting("morphe_caption_favorites", "legacy");
     public static final StringSetting CAPTION_FAVORITE_LANGUAGE_1 = new StringSetting("morphe_caption_favorite_language_1", "off", false);
@@ -733,11 +734,28 @@ public class Settings extends SharedYouTubeSettings {
     public static final BooleanSetting CAPTIONS_IN_PIP = new BooleanSetting("morphe_captions_in_pip", FALSE);
     public static final BooleanSetting CAPTIONS_IN_MINIPLAYER = new BooleanSetting("morphe_captions_in_miniplayer", TRUE);
     public static final BooleanSetting HIDE_CAPTIONS_ON_FULLSCREEN_DRAG = new BooleanSetting("morphe_hide_captions_on_fullscreen_drag", FALSE);
-    public static final BooleanSetting STABLE_CAPTION_BLOCKS = new BooleanSetting("morphe_stable_caption_blocks", FALSE, true,
+    public static final BooleanSetting STABLE_CAPTION_BLOCKS = new BooleanSetting("morphe_stable_caption_blocks", TRUE, true,
             () -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q);
     public static final BooleanSetting DUAL_CAPTIONS_ENABLED = new BooleanSetting("morphe_dual_captions_enabled", TRUE);
-    public static final StringSetting SECONDARY_CAPTION_LANGUAGE = new StringSetting("morphe_secondary_caption_language", "off", true,
+    public static final BooleanSetting DUAL_CAPTIONS_BUTTON = new BooleanSetting("morphe_dual_captions_button", TRUE, true);
+    public static final StringSetting DUAL_CAPTIONS_SAVED_PRIMARY =
+            new StringSetting("morphe_dual_captions_saved_primary", "", false, ImportExport.EXCLUDE);
+    public static final StringSetting SECONDARY_CAPTION_LANGUAGE = new StringSetting("morphe_secondary_caption_language", "en", true,
             () -> Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q);
+    public static final EnumSetting<CaptionTranslateProvider> CAPTION_TRANSLATE_PROVIDER =
+            new EnumSetting<>("morphe_caption_translate_provider", CaptionTranslateProvider.GOOGLE_EDGE);
+    public static final StringSetting CAPTION_TRANSLATE_API_KEY =
+            new StringSetting("morphe_caption_translate_api_key", "", ImportExport.INCLUDE_SENSITIVE,
+                    parentNot(CAPTION_TRANSLATE_PROVIDER, CaptionTranslateProvider.GOOGLE_EDGE));
+    public static final StringSetting CAPTION_TRANSLATE_BASE_URL =
+            new StringSetting("morphe_caption_translate_base_url", "",
+                    parentNot(CAPTION_TRANSLATE_PROVIDER, CaptionTranslateProvider.GOOGLE_EDGE));
+    public static final StringSetting CAPTION_TRANSLATE_MODEL =
+            new StringSetting("morphe_caption_translate_model", "",
+                    parentNot(CAPTION_TRANSLATE_PROVIDER, CaptionTranslateProvider.GOOGLE_EDGE));
+    public static final BooleanSetting CAPTION_TRANSLATE_FALLBACK =
+            new BooleanSetting("morphe_caption_translate_fallback", TRUE,
+                    parentNot(CAPTION_TRANSLATE_PROVIDER, CaptionTranslateProvider.GOOGLE_EDGE));
     public static final IntegerSetting CAPTION_SCALE = new IntegerSetting("morphe_caption_scale", 100, true);
     // Retain the old key for settings backups. Its dp value cannot be mapped to a viewport percentage.
     private static final IntegerSetting LEGACY_CAPTION_VERTICAL_OFFSET =
@@ -767,7 +785,7 @@ public class Settings extends SharedYouTubeSettings {
     public static final BooleanSetting OVERRIDE_PUBLISHER_CAPTION_STYLES =
             new BooleanSetting("morphe_override_publisher_caption_styles", FALSE);
     public static final BooleanSetting BILINGUAL_CAPTION_INDEPENDENT =
-            new BooleanSetting("morphe_bilingual_caption_independent", FALSE);
+            new BooleanSetting("morphe_bilingual_caption_independent", TRUE);
     public static final StringSetting BILINGUAL_SECONDARY_CAPTION_STYLE =
             new StringSetting("morphe_bilingual_secondary_caption_style", "");
     public static final IntegerSetting BILINGUAL_SECONDARY_CAPTION_SCALE =

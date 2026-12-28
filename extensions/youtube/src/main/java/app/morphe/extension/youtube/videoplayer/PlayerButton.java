@@ -36,6 +36,7 @@ public enum PlayerButton {
     PICTURE_IN_PICTURE(true, Settings.PIP_OVERLAY_BUTTON, "morphe_pip_button",
             "yt_outline_picture_in_picture_black_24", "yt_outline_experimental_picture_in_picture_vd_theme_24"),
     LOOP_VIDEO(true, Settings.LOOP_VIDEO_BUTTON, "morphe_loop_video_button_on"),
+    DUAL_CAPTIONS(true, Settings.DUAL_CAPTIONS_BUTTON, "morphe_dual_captions_button"),
     EXTERNAL_DOWNLOAD(true, Settings.EXTERNAL_DOWNLOADER_OVERLAY_BUTTON, "morphe_yt_download_button",
             "yt_outline_download_black_24", "yt_outline_experimental_download_vd_theme_24"),
 

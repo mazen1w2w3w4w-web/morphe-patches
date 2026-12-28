@@ -61,7 +61,7 @@ final class CaptionBlockTranslator {
     }
 
     static final CaptionBlockTranslator DEFAULT = new CaptionBlockTranslator(
-            Requester::openConnection, () -> System.nanoTime() / 1_000_000L);
+            Requester::openConnection, () -> System.nanoTime() / 1_000_000L, true);
 
     private static final String GOOGLE_URL = "https://translate-pa.googleapis.com/v1/translateHtml";
     // Google Translate webpage key. Ubiquitous and used by hundreds of projects
@@ -87,14 +87,30 @@ final class CaptionBlockTranslator {
 
     private final ConnectionFactory connections;
     private final Clock clock;
+    @Nullable private final CaptionExternalTranslator externalTranslator;
     private long microsoftCooldownUntil;
     private volatile long googleCooldownUntil;
     private final Map<HttpURLConnection, BooleanSupplier> pendingConnections = new IdentityHashMap<>();
     private long googleCreditMs = GOOGLE_MAX_CREDIT_MS, googleCreditUpdated;
 
     CaptionBlockTranslator(ConnectionFactory connections, Clock clock) {
+        this(connections, clock, null);
+    }
+
+    private CaptionBlockTranslator(ConnectionFactory connections, Clock clock, boolean useSettingsExternal) {
         this.connections = connections;
         this.clock = clock;
+        this.externalTranslator = useSettingsExternal
+                ? new CaptionExternalTranslator(connections, clock, CaptionExternalTranslator.Config::fromSettings)
+                : null;
+        googleCreditUpdated = clock.millis();
+    }
+
+    CaptionBlockTranslator(ConnectionFactory connections, Clock clock,
+                           @Nullable CaptionExternalTranslator externalTranslator) {
+        this.connections = connections;
+        this.clock = clock;
+        this.externalTranslator = externalTranslator;
         googleCreditUpdated = clock.millis();
     }
 
@@ -135,8 +151,9 @@ final class CaptionBlockTranslator {
         }
 
         @Override public boolean batchesTexts() {
-            // Google takes one text per request. During cooldown keep the Microsoft batch intact.
-            return clock.millis() < googleCooldownUntil;
+            // Batch when using an external API provider (saves API calls) or during Google cooldown.
+            return (externalTranslator != null && externalTranslator.isEnabledAndReady())
+                    || clock.millis() < googleCooldownUntil;
         }
 
         /** Transfer only completed results. The caller publishes this handle after an exact native document match. */
@@ -209,48 +226,93 @@ final class CaptionBlockTranslator {
 
         final long deadline = clock.millis() + BUDGET_MS;
         if (result.get(0) != null) firstReady.accept(result.get(0));
-        final long primaryDeadline = Math.min(deadline, clock.millis() + BUDGET_MS / 2);
         String[] translated = new String[missing.size()];
         Failure[] failures = new Failure[missing.size()];
         List<String> fallbackTexts = new ArrayList<>();
         boolean yielded = false;
-        for (int i = 0; i < missing.size(); i++) {
-            if (!wanted.getAsBoolean()) {
-                yielded = true;
-                break;
-            }
-            String text = missing.get(i);
-            try {
-                translated[i] = google(source, target, text, primaryDeadline, active);
-                if (i == 0 && result.get(0) == null && missing.size() > 1) {
-                    checkActive(active);
-                    firstReady.accept(translated[i]);
+        boolean skipFreeFallback = false;
+
+        if (externalTranslator != null) {
+            CaptionExternalTranslator.Config extConfig = externalTranslator.currentConfig();
+            if (extConfig.isActive()) {
+                try {
+                    long extDeadline = Math.max(deadline, clock.millis() + BUDGET_MS);
+                    List<String> extResults = externalTranslator.translate(
+                            extConfig, source, target, missing, extDeadline, active, this, pendingConnections);
+                    for (int i = 0; i < missing.size(); i++) {
+                        translated[i] = extResults.get(i);
+                    }
+                    if (result.get(0) == null && missing.size() > 1) {
+                        checkActive(active);
+                        firstReady.accept(translated[0]);
+                    }
+                } catch (CancellationException ex) {
+                    throw ex;
+                } catch (IOException ex) {
+                    Failure extFailure = failure(ex);
+                    if (!extConfig.fallbackToFree()) {
+                        Arrays.fill(failures, extFailure);
+                        skipFreeFallback = true;
+                    } else {
+                        Logger.printInfo(() -> "External caption provider failed, falling back to free: " + extFailure.getMessage());
+                    }
                 }
-            } catch (IOException ex) {
-                failures[i] = failure(ex);
-                fallbackTexts.add(text);
             }
         }
-        checkActive(active);
-        if (yielded || !fallbackTexts.isEmpty() && !wanted.getAsBoolean()) {
-            // The new position no longer needs this batch. Unsent items retain their retry allowance.
-            Arrays.fill(failures, new Failure("Outside caption window", 0, true, true));
-        } else if (!fallbackTexts.isEmpty()) {
-            List<String> fallback;
-            Failure refused = null;
-            try {
-                fallback = microsoft(source, target, fallbackTexts, deadline, active);
-            } catch (IOException ex) {
-                fallback = Collections.nCopies(fallbackTexts.size(), null);
-                refused = failure(ex);
+
+        boolean needsFree = !skipFreeFallback;
+        if (needsFree) {
+            boolean allDone = true;
+            for (String item : translated) {
+                if (item == null) {
+                    allDone = false;
+                    break;
+                }
             }
-            int next = 0;
-            for (int i = 0; i < translated.length; i++) {
+            needsFree = !allDone;
+        }
+
+        if (needsFree) {
+            final long primaryDeadline = Math.min(deadline, clock.millis() + BUDGET_MS / 2);
+            for (int i = 0; i < missing.size(); i++) {
                 if (translated[i] != null) continue;
-                translated[i] = fallback.get(next++);
-                if (translated[i] == null) {
-                    failures[i] = combinedFailure(failures[i], refused != null ? refused
-                            : new Failure("Invalid Microsoft caption result", 0, false));
+                if (!wanted.getAsBoolean()) {
+                    yielded = true;
+                    break;
+                }
+                String text = missing.get(i);
+                try {
+                    translated[i] = google(source, target, text, primaryDeadline, active);
+                    if (i == 0 && result.get(0) == null && missing.size() > 1) {
+                        checkActive(active);
+                        firstReady.accept(translated[i]);
+                    }
+                } catch (IOException ex) {
+                    failures[i] = failure(ex);
+                    fallbackTexts.add(text);
+                }
+            }
+            checkActive(active);
+            if (yielded || !fallbackTexts.isEmpty() && !wanted.getAsBoolean()) {
+                // The new position no longer needs this batch. Unsent items retain their retry allowance.
+                Arrays.fill(failures, new Failure("Outside caption window", 0, true, true));
+            } else if (!fallbackTexts.isEmpty()) {
+                List<String> fallback;
+                Failure refused = null;
+                try {
+                    fallback = microsoft(source, target, fallbackTexts, deadline, active);
+                } catch (IOException ex) {
+                    fallback = Collections.nCopies(fallbackTexts.size(), null);
+                    refused = failure(ex);
+                }
+                int next = 0;
+                for (int i = 0; i < translated.length; i++) {
+                    if (translated[i] != null) continue;
+                    translated[i] = fallback.get(next++);
+                    if (translated[i] == null) {
+                        failures[i] = combinedFailure(failures[i], refused != null ? refused
+                                : new Failure("Invalid Microsoft caption result", 0, false));
+                    }
                 }
             }
         }

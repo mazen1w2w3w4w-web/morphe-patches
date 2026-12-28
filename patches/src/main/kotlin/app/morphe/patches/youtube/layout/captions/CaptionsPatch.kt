@@ -14,14 +14,21 @@ import app.morphe.patcher.patch.patch
 import app.morphe.patcher.util.addInstructionsAtControlFlowLabel
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patches.shared.misc.settings.preference.BasePreference
+import app.morphe.patches.shared.misc.settings.preference.ListPreference
 import app.morphe.patches.shared.misc.settings.preference.NonInteractivePreference
 import app.morphe.patches.shared.misc.settings.preference.PreferenceCategory
 import app.morphe.patches.shared.misc.settings.preference.PreferenceScreenPreference
 import app.morphe.patches.shared.misc.settings.preference.SwitchPreference
+import app.morphe.patches.shared.misc.settings.preference.TextPreference
 import app.morphe.patches.shared.misc.settings.preference.screenInfoPreferenceCategory
 import app.morphe.patches.shared.misc.textcomponent.lithoSpannableStringPatch
+import app.morphe.patches.youtube.layout.buttons.overlay.addPlayerOverlayPreferences
+import app.morphe.patches.youtube.layout.buttons.overlay.playerOverlayButtonsSettingsPatch
+import app.morphe.patches.youtube.layout.player.icons.copyPlayerButtonIcons
 import app.morphe.patches.youtube.misc.extension.sharedExtensionPatch
 import app.morphe.patches.youtube.misc.litho.rendernext.renderNextHookPatch
+import app.morphe.patches.youtube.misc.playercontrols.addPlayerTopButton
+import app.morphe.patches.youtube.misc.playercontrols.playerTopButtonsPatch
 import app.morphe.patches.youtube.misc.playservice.is_21_10_or_greater
 import app.morphe.patches.youtube.misc.playservice.is_21_15_or_greater
 import app.morphe.patches.youtube.misc.settings.PreferenceScreen
@@ -29,6 +36,7 @@ import app.morphe.patches.youtube.shared.Constants.COMPATIBILITY_YOUTUBE
 import com.android.tools.smali.dexlib2.builder.BuilderInstruction
 
 internal const val CAPTIONS_ACTIVE = "Lapp/morphe/extension/youtube/settings/Settings;->CAPTIONS_ACTIVE:Z"
+private const val DUAL_CAPTIONS_BUTTON = "Lapp/morphe/extension/youtube/videoplayer/DualCaptionsButton;"
 
 /**
  * Caption settings. Used to organize all caption related settings together.
@@ -37,15 +45,18 @@ internal val settingsMenuCaptionGroup = mutableSetOf<BasePreference>()
 
 val captionsPatch = patch(
     name = "Captions",
-    description = "Adds options to disable captions from being automatically enabled, " +
-            "select a preferred and a secondary caption language, add more auto-translate languages, " +
-            "show captions in stable blocks and in picture-in-picture, and copy or search the transcript. " +
+    description = "Adds Language Reactor-style dual captions (Arabic primary + English secondary by default), " +
+            "a top player overlay button with live opacity/position/size/mode controls, custom translation APIs " +
+            "(DeepL, Gemini, OpenAI-compatible, LibreTranslate, plus free Google/Edge fallback), " +
+            "stable blocks, picture-in-picture captions, and transcript copy/search. " +
             "Stable blocks and bilingual captions work with YouTube 21.15 and newer, on Android 10 and newer.",
 ) {
     dependsOn(
         sharedExtensionPatch,
         lithoSpannableStringPatch,
         renderNextHookPatch,
+        playerTopButtonsPatch,
+        playerOverlayButtonsSettingsPatch,
         autoCaptionsPatch,
         preferredCaptionLanguagePatch,
         autoTranslateCaptionsPatch,
@@ -66,6 +77,10 @@ val captionsPatch = patch(
     compatibleWith(COMPATIBILITY_YOUTUBE)
 
     execute {
+        copyPlayerButtonIcons("dualcaptionsbutton", "morphe_dual_captions_button")
+        addPlayerOverlayPreferences(SwitchPreference("morphe_dual_captions_button"))
+        addPlayerTopButton(DUAL_CAPTIONS_BUTTON)
+
         val assSupported = is_21_15_or_greater && copyNekoCapAssResources()
         if (is_21_15_or_greater) {
             hookCommunityCaptionMenu()
@@ -97,13 +112,41 @@ val captionsPatch = patch(
                 custom("morphe_caption_translation_menu", "CaptionLanguageOrderPreference", summary = true) +
                 if (is_21_15_or_greater) setOf(SwitchPreference("morphe_community_captions", summary = true))
                 else emptySet()
+        val translationApi = setOf(
+            ListPreference(
+                "morphe_caption_translate_provider",
+                titleKey = "morphe_caption_translate_provider_title",
+                entriesKey = "morphe_caption_translate_provider_entries",
+                entryValuesKey = "morphe_caption_translate_provider_entry_values",
+            ),
+            TextPreference(
+                "morphe_caption_translate_api_key",
+                titleKey = "morphe_caption_translate_api_key_title",
+                summaryKey = "morphe_caption_translate_api_key_summary",
+            ),
+            TextPreference(
+                "morphe_caption_translate_base_url",
+                titleKey = "morphe_caption_translate_base_url_title",
+                summaryKey = "morphe_caption_translate_base_url_summary",
+            ),
+            TextPreference(
+                "morphe_caption_translate_model",
+                titleKey = "morphe_caption_translate_model_title",
+                summaryKey = "morphe_caption_translate_model_summary",
+            ),
+            SwitchPreference(
+                "morphe_caption_translate_fallback",
+                titleKey = "morphe_caption_translate_fallback_title",
+                summary = true,
+            ),
+        )
         val presentation = take(
             "morphe_caption_appearance_editor",
             "morphe_stable_caption_blocks",
             "morphe_captions_in_pip",
             "morphe_captions_in_miniplayer",
             "morphe_hide_captions_on_fullscreen_drag",
-        )
+        ) + SwitchPreference("morphe_dual_captions_button")
         val copyTranscript = take(
             "morphe_copy_transcript",
             "morphe_copy_transcript_timestamps",
@@ -139,6 +182,7 @@ val captionsPatch = patch(
             category("morphe_caption_visibility_group", visibility),
             category("morphe_captions_presentation", presentation),
             category("morphe_captions_languages", languages),
+            category("morphe_caption_translation_api", translationApi),
             PreferenceScreenPreference(
                 key = "morphe_captions_advanced",
                 sorting = PreferenceScreenPreference.Sorting.UNSORTED,
