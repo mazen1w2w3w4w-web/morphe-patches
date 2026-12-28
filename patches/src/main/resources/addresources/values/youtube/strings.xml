@@ -3313,4 +3313,35 @@ Tap here to open OpenRouter.ai"</string>
 • Turn off if high-resolution videos drop frames or stutter"</string>
     <string name="morphe_force_av1_strict_title">Strict AV1 only (block VP9/AVC)</string>
     <string name="morphe_force_av1_strict_summary">Prevents fallback to VP9/H.264 when Force AV1 is on (videos without an AV1 stream may fail to play)</string>
+
+    <!-- v2.8.0-lr.4: Smart Save, Data Saver Profiles, 4-tab studio, Flashcards & AI Follow-ups -->
+    <string name="morphe_dual_captions_tab_codec">Codec</string>
+    <string name="morphe_dual_captions_preset_oled">OLED</string>
+    <string name="morphe_dual_captions_preset_minimal">Minimal</string>
+    <string name="morphe_dual_captions_clear_cache">Clear cache</string>
+    <string name="morphe_dual_captions_cache_cleared">Translation &amp; word caches cleared</string>
+    <string name="morphe_word_followup_examples">More examples</string>
+    <string name="morphe_word_followup_synonyms">Synonyms</string>
+    <string name="morphe_word_followup_root">Word family</string>
+    <string name="morphe_word_flashcards_btn">Flashcards</string>
+    <string name="morphe_word_flashcard_tap">Tap card to reveal translation</string>
+    <string name="morphe_word_flashcard_again">Review again</string>
+    <string name="morphe_word_flashcard_know">Got it ✓</string>
+    <string name="morphe_video_codec_entry_smart_save">Smart Save (AV1 → VP9 → AVC)</string>
+    <string name="morphe_data_saver_profile_title">Data saver &amp; resolution cap</string>
+    <string name="morphe_saver_profile_max">Max quality</string>
+    <string name="morphe_saver_profile_balanced">Balanced (720p)</string>
+    <string name="morphe_saver_profile_saver">Data saver (480p)</string>
+    <string name="morphe_saver_profile_ultra">Ultra saver (360p)</string>
+    <string name="morphe_data_saver_mobile_only_title">Apply saver on mobile data only</string>
+    <string name="morphe_data_saver_mobile_only_summary">Keep full quality on Wi-Fi and cap resolution/HDR automatically on cellular data</string>
+    <string name="morphe_data_saver_auto_no_hdr_title">Disable HDR in data saver modes</string>
+    <string name="morphe_data_saver_auto_no_hdr_summary">Turns off HDR automatically in Data saver / Ultra saver profiles to save mobile data and battery</string>
+    <string name="morphe_codec_panel_status_title">Live codec &amp; data status</string>
+    <string name="morphe_codec_panel_mode_title">Video codec priority</string>
+    <string name="morphe_codec_panel_profile_title">Data saver profile (encoding cap)</string>
+    <string name="morphe_codec_panel_res_cap_title">Manual resolution ceiling</string>
+    <string name="morphe_codec_panel_autofallback_title">Auto-fallback if AV1 is unavailable (recommended)</string>
+    <string name="morphe_codec_panel_apply">Apply codec settings</string>
+    <string name="morphe_codec_panel_applied_toast">Codec settings saved — applies to next video or restart</string>
 </resources>

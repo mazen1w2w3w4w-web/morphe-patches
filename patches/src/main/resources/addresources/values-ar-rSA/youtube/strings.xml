@@ -3108,4 +3108,35 @@ Mistral Nemo هو الخيار الأرخص، بينما توفر Gemma 4 أعل
 • يمكنك إيقافه في أي وقت إذا لاحظت تقطيعاً في الدقات العالية"</string>
   <string name="morphe_force_av1_strict_title">AV1 فقط (منع VP9 و AVC)</string>
   <string name="morphe_force_av1_strict_summary">يمنع الرجوع إلى VP9/H.264 عند تفعيل إجبار AV1 (الفيديوهات التي لا تملك نسخة AV1 قد لا تعمل)</string>
+
+  <!-- v2.8.0-lr.4: Smart Save, Data Saver Profiles, 4-tab studio, Flashcards & AI Follow-ups -->
+  <string name="morphe_dual_captions_tab_codec">الكودك</string>
+  <string name="morphe_dual_captions_preset_oled">OLED</string>
+  <string name="morphe_dual_captions_preset_minimal">بسيط</string>
+  <string name="morphe_dual_captions_clear_cache">مسح الكاش</string>
+  <string name="morphe_dual_captions_cache_cleared">تم مسح كاش الترجمة والكلمات</string>
+  <string name="morphe_word_followup_examples">أمثلة أكثر</string>
+  <string name="morphe_word_followup_synonyms">مرادفات وعكسها</string>
+  <string name="morphe_word_followup_root">عائلة الكلمة</string>
+  <string name="morphe_word_flashcards_btn">بطاقات</string>
+  <string name="morphe_word_flashcard_tap">اضغط على البطاقة لإظهار الترجمة</string>
+  <string name="morphe_word_flashcard_again">أعد مراجعتها</string>
+  <string name="morphe_word_flashcard_know">عرفتها ✓</string>
+  <string name="morphe_video_codec_entry_smart_save">أوفر باقة ذكي (AV1 ← VP9 ← AVC)</string>
+  <string name="morphe_data_saver_profile_title">وضع توفير الباقة وحدّ الدقة</string>
+  <string name="morphe_saver_profile_max">أقصى جودة</string>
+  <string name="morphe_saver_profile_balanced">متوازن (720p)</string>
+  <string name="morphe_saver_profile_saver">توفير الباقة (480p)</string>
+  <string name="morphe_saver_profile_ultra">أقصى توفير (360p)</string>
+  <string name="morphe_data_saver_mobile_only_title">تفعيل التوفير على باقة الموبايل فقط</string>
+  <string name="morphe_data_saver_mobile_only_summary">جودة كاملة على الواي فاي وتحديد الدقة وتوفير الباقة تلقائياً على بيانات الهاتف</string>
+  <string name="morphe_data_saver_auto_no_hdr_title">إيقاف HDR تلقائياً في وضع التوفير</string>
+  <string name="morphe_data_saver_auto_no_hdr_summary">يوقف HDR في أوضاع توفير الباقة لتقليل الاستهلاك والبطارية</string>
+  <string name="morphe_codec_panel_status_title">حالة الكودك والباقة الآن</string>
+  <string name="morphe_codec_panel_mode_title">أولوية كودك الفيديو</string>
+  <string name="morphe_codec_panel_profile_title">معدل التشفير وتوفير الباقة</string>
+  <string name="morphe_codec_panel_res_cap_title">الحد الأقصى للدقة (يدوي)</string>
+  <string name="morphe_codec_panel_autofallback_title">التبديل تلقائياً للتشفير المتاح لو AV1 غير موجود (مستحسن)</string>
+  <string name="morphe_codec_panel_apply">تطبيق إعدادات الكودك</string>
+  <string name="morphe_codec_panel_applied_toast">تم حفظ إعدادات الكودك — تطبق على الفيديو القادم أو عند إعادة التشغيل</string>
 </resources>

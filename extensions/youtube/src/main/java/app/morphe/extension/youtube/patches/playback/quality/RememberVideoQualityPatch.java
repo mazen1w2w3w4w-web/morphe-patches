@@ -591,10 +591,46 @@ public class RememberVideoQualityPatch {
 
     public static int getDefaultQualityResolution() {
         final boolean isShorts = ShortsPlayerState.isOpen();
-        IntegerSetting preference = Utils.getNetworkType() == Utils.NetworkType.MOBILE
+        final boolean isMobile = Utils.getNetworkType() == Utils.NetworkType.MOBILE;
+        IntegerSetting preference = isMobile
                 ? (isShorts ? shortsQualityMobile : videoQualityMobile)
                 : (isShorts ? shortsQualityWifi : videoQualityWifi);
-        return preference.get();
+        return app.morphe.extension.youtube.patches.CodecDataSaverPolicy.effectiveQualityCap(
+                preference.get(),
+                Settings.DATA_SAVER_PROFILE.get(),
+                Settings.CODEC_BITRATE_CAP_RES.get(),
+                isMobile,
+                Settings.DATA_SAVER_MOBILE_ONLY.get()
+        );
+    }
+
+    /** Returns a compact summary of the currently playing codec and available codecs for a video. */
+    public static String describeCurrentVideoCodecs(@Nullable String videoId) {
+        if (videoId == null || videoId.isEmpty()) return "—";
+        Map<Integer, String> map = videoFormatCodecs.get(videoId);
+        if (map == null || map.isEmpty()) return "—";
+        boolean hasAv1 = false, hasVp9 = false, hasAvc = false;
+        for (String m : map.values()) {
+            if (m == null) continue;
+            if (m.contains("av01")) hasAv1 = true;
+            else if (m.contains("vp9") || m.contains("vp09")) hasVp9 = true;
+            else if (m.contains("avc1")) hasAvc = true;
+        }
+        String active = "";
+        if (videoId.equals(currentVideoFormatVideoId) && currentVideoFormatId > 0) {
+            String curMime = map.get(currentVideoFormatId);
+            if (curMime != null) {
+                if (curMime.contains("av01")) active = "AV1";
+                else if (curMime.contains("vp9") || curMime.contains("vp09")) active = "VP9";
+                else if (curMime.contains("avc1")) active = "AVC";
+            }
+        }
+        StringBuilder avail = new StringBuilder();
+        if (hasAv1) avail.append("AV1");
+        if (hasVp9) { if (avail.length() > 0) avail.append(", "); avail.append("VP9"); }
+        if (hasAvc) { if (avail.length() > 0) avail.append(", "); avail.append("AVC"); }
+        if (active.isEmpty()) return avail.length() == 0 ? "—" : avail.toString();
+        return active + (avail.length() > 0 ? "  (" + avail + ")" : "");
     }
 
     public static void saveDefaultQuality(int qualityResolution) {

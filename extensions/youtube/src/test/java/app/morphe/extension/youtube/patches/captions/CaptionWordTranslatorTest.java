@@ -192,4 +192,35 @@ public class CaptionWordTranslatorTest {
         assertEquals("كلمة", CaptionWordLookupDialog.cleanWord("«كلمة؟»"));
         assertEquals("don't", CaptionWordLookupDialog.cleanWord("(don't!)"));
     }
+
+    @Test
+    public void instantLookupUsesLruCacheOnSecondCall() throws Exception {
+        CaptionWordTranslator.clearCache();
+        Harness h = new Harness();
+        String json = "[[[\"كتاب\",\"book\",null,null,1]]]";
+        h.replies.add(new Reply(200, json));
+
+        String first = h.translator.translateInstant("book", "en", "ar");
+        String second = h.translator.translateInstant("book", "en", "ar");
+
+        assertEquals("كتاب", first);
+        assertEquals(first, second);
+        assertEquals(1, h.requests.size());
+    }
+
+    @Test
+    public void followUpPromptIncludesRequestedKindAndContext() throws Exception {
+        CaptionWordTranslator.clearCache();
+        Harness h = new Harness();
+        h.replies.add(new Reply(200, "{\"choices\":[{\"message\":{\"content\":\"مرادفات: stop, pause\"}}]}"));
+        CaptionWordTranslator.AiConfig cfg = new CaptionWordTranslator.AiConfig(
+                CaptionTranslateProvider.OPENAI, "sk-test",
+                CaptionTranslateProvider.OPENAI.defaultBaseUrl(),
+                CaptionTranslateProvider.OPENAI.defaultModel(), "", 10);
+
+        String out = h.translator.explainFollowUp(cfg, "break", "Take a quick break", "synonyms");
+        assertTrue(out.contains("stop"));
+        assertTrue(h.requests.get(0).body.contains("Synonyms"));
+        assertTrue(CaptionWordLookupDialog.containsArabic(out));
+    }
 }

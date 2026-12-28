@@ -52,6 +52,29 @@ public final class CaptionWordTranslator {
     private static final String CLAUDE_API_VERSION = "2023-06-01";
     private static final int TIMEOUT_MS = 18_000;
     private static final int MAX_RESPONSE_BYTES = 128 * 1024;
+    private static final int MAX_CACHE_ENTRIES = 100;
+
+    private static final Map<String, String> instantCache =
+            java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>(32, 0.75f, true) {
+                @Override protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+                    return size() > MAX_CACHE_ENTRIES;
+                }
+            });
+    private static final Map<String, String> aiCache =
+            java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>(32, 0.75f, true) {
+                @Override protected boolean removeEldestEntry(Map.Entry<String, String> eldest) {
+                    return size() > MAX_CACHE_ENTRIES;
+                }
+            });
+
+    public static void clearCache() {
+        instantCache.clear();
+        aiCache.clear();
+    }
+
+    public static int cacheSize() {
+        return instantCache.size() + aiCache.size();
+    }
 
     private final CaptionBlockTranslator.ConnectionFactory connections;
     private final CaptionBlockTranslator.Clock clock;
@@ -123,12 +146,15 @@ public final class CaptionWordTranslator {
                 .replace("{target}", targetDisplay);
     }
 
-    /** Fast machine translation of a single word (Google endpoint, fallback to MyMemory). */
+    /** Fast machine translation of a single word (cached, Google endpoint, fallback to MyMemory). */
     public String translateInstant(String word, String sourceLang, String targetLang) throws IOException {
         String cleanWord = word == null ? "" : word.trim();
         if (cleanWord.isEmpty()) return "";
         String src = sourceLang == null || sourceLang.isEmpty() || "auto".equalsIgnoreCase(sourceLang) ? "auto" : sourceLang;
         String dst = targetLang == null || targetLang.isEmpty() ? "ar" : targetLang;
+        String cacheKey = src.toLowerCase(Locale.ROOT) + "|" + dst.toLowerCase(Locale.ROOT) + "|" + cleanWord.toLowerCase(Locale.ROOT);
+        String cached = instantCache.get(cacheKey);
+        if (cached != null) return cached;
 
         try {
             String url = GOOGLE_WORD_URL + "?client=gtx&sl=" + UrlEncoding.encode(src)
@@ -136,7 +162,10 @@ public final class CaptionWordTranslator {
                     + "&dt=t&dt=bd&q=" + UrlEncoding.encode(cleanWord);
             String body = sendRequest("GET", url, null, null, null, null, "GoogleWord");
             String parsed = parseGoogleWordResponse(body);
-            if (!parsed.isEmpty()) return parsed;
+            if (!parsed.isEmpty()) {
+                instantCache.put(cacheKey, parsed);
+                return parsed;
+            }
         } catch (IOException | JSONException ex) {
             Logger.printDebug(() -> "Google word lookup failed, trying MyMemory: " + ex.getClass().getSimpleName());
         }
@@ -197,12 +226,44 @@ public final class CaptionWordTranslator {
         return primary;
     }
 
-    /** Sends the clicked word + full literal sentence context to the configured AI provider. */
+    /** Sends the clicked word + full literal sentence context to the configured AI provider (with LRU cache). */
     public String explainWithAi(AiConfig config, String word, String context, String targetLang) throws IOException {
         if (!config.isReady()) {
             throw new IOException("AI provider or API key is not configured");
         }
         String prompt = formatPrompt(config.promptTemplate(), word, context, targetLang);
+        String cacheKey = config.provider().name() + "|" + config.model() + "|" + prompt.hashCode();
+        String cached = aiCache.get(cacheKey);
+        if (cached != null) return cached;
+        String result = sendAiPrompt(config, prompt);
+        if (!result.isEmpty()) aiCache.put(cacheKey, result);
+        return result;
+    }
+
+    /** Quick contextual follow-up prompt (e.g. examples, synonyms, root). */
+    public String explainFollowUp(AiConfig config, String word, String context, String kind) throws IOException {
+        if (!config.isReady()) {
+            throw new IOException("AI provider or API key is not configured");
+        }
+        String instruction = switch (kind) {
+            case "examples" -> "أعطني 3 جمل إنجليزية بسيطة ومتنوعة تستخدم الكلمة \"" + word
+                    + "\" بنفس المعنى الموجود في الجملة التالية مع ترجمة عربية واضحة لكل جملة.";
+            case "synonyms" -> "أعطني أهم المرادفات (Synonyms) والعكس (Antonyms) للكلمة \"" + word
+                    + "\" في سياق الجملة التالية مع الفرق الدقيق بالعربية بإيجاز.";
+            case "root" -> "اشرح أصل الكلمة \"" + word
+                    + "\" أو عائلتها اللغوية (الاسم، الفعل، الصفة، الظرف) بأسلوب بسيط بالعربية مع أمثلة سريعة.";
+            default -> "اشرح الكلمة \"" + word + "\" بإيجاز بالعربية.";
+        };
+        String prompt = instruction + "\nالسياق الحرفي: \"" + context + "\"";
+        String cacheKey = "FU|" + kind + "|" + config.provider().name() + "|" + prompt.hashCode();
+        String cached = aiCache.get(cacheKey);
+        if (cached != null) return cached;
+        String result = sendAiPrompt(config, prompt);
+        if (!result.isEmpty()) aiCache.put(cacheKey, result);
+        return result;
+    }
+
+    private String sendAiPrompt(AiConfig config, String prompt) throws IOException {
         double temperature = Math.max(0, Math.min(100, config.temperaturePercent())) / 100.0;
         try {
             return switch (config.provider()) {

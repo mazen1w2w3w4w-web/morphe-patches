@@ -44,8 +44,8 @@ jobs:
       - name: Check string resources
         run: ./gradlew :patches:checkStringResources --no-daemon
 
-      - name: Run caption unit tests
-        run: ./gradlew :extensions:youtube:testDebugUnitTest --tests "*Caption*" --no-daemon
+      - name: Run caption & codec unit tests
+        run: ./gradlew :extensions:youtube:testDebugUnitTest --tests "*Caption*" --tests "*CodecDataSaver*" --no-daemon
 
       # Run generatePatchesList before buildAndroid because buildAndroid adds classes.dex in place.
       - name: Generate patches list
@@ -89,7 +89,7 @@ jobs:
           else
             gh release create "v${VERSION}" "${MPP_FILE}" \
               --title "v${VERSION}" \
-              --notes "Morphe Patches fork release v${VERSION}: Force dual captions even on single-track videos, Language Reactor-style tap-to-translate word popup (instant translation + Gemini/Claude/ChatGPT AI contextual explanation with custom prompt, TTS, highlight, saved vocabulary with Anki TSV export, live popup scaling), 11 translation providers, and top-level Codec & Force AV1 (software decoding override) settings."
+              --notes "Morphe Patches fork release v${VERSION}: 4-tab Language Reactor studio (Control + A-B Shadowing Loop, 6 Style presets incl. OLED/Minimal, AI & API with 11 providers + cache clear, Codec & Data Saver tab), Smart Save mode (AV1 software force with automatic VP9/AVC fallback), resolution/data-saver profiles with live MB/h estimator & mobile-data-only mode, Word popup with slow TTS (0.65x), replay 3s, Markdown/RTL formatting, quick AI follow-ups, LRU cache, and Vocabulary Flashcards."
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

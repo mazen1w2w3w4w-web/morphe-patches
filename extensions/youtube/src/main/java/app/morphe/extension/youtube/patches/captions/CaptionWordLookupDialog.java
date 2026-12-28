@@ -20,7 +20,7 @@ import android.graphics.drawable.GradientDrawable;
 import android.media.AudioManager;
 import android.speech.tts.TextToSpeech;
 import android.text.Editable;
-import android.text.SpannableString;
+import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextWatcher;
 import android.text.style.BackgroundColorSpan;
@@ -34,12 +34,15 @@ import android.view.ViewGroup;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.EditText;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.annotation.Nullable;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
@@ -52,13 +55,14 @@ import app.morphe.extension.youtube.settings.Settings;
 import app.morphe.extension.youtube.shared.VideoState;
 
 /**
- * Sleek Language Reactor-style popup for tapped caption words:
+ * Pro Language Reactor-style popup for tapped caption words:
  * <ul>
- *     <li>Instant machine translation (Google + MyMemory fallback)</li>
+ *     <li>Instant machine translation (cached, Google + MyMemory fallback)</li>
  *     <li>Deep AI context explanation (Gemini, Claude, ChatGPT/OpenAI, Groq, OpenRouter, DeepSeek, Custom)</li>
- *     <li>Highlights the exact word inside the full literal sentence context</li>
- *     <li>Pronunciation via Android TextToSpeech (word &amp; full sentence)</li>
- *     <li>Live popup text size controls (−A / A+), Copy, Save to Vocabulary, and Saved Words browser (Anki TSV export)</li>
+ *     <li>Quick follow-up AI chips: more examples, synonyms/antonyms, word family/root</li>
+ *     <li>Clean Markdown-to-Spannable formatting with automatic RTL detection for Arabic</li>
+ *     <li>Normal (1.0x) &amp; slow (0.65x) TTS pronunciation + Replay 3s</li>
+ *     <li>Live popup text size (−A / A+), Saved Vocabulary with Mastery tracking, Flashcards Quiz mode &amp; TSV/JSON export</li>
  * </ul>
  */
 @SuppressWarnings("deprecation")
@@ -116,16 +120,17 @@ public final class CaptionWordLookupDialog {
 
             int opacityPct = Math.max(50, Math.min(100, Settings.CAPTION_WORD_POPUP_OPACITY.get()));
             int bgAlpha = Math.round(opacityPct * 2.55f);
-            int surfaceColor = Color.argb(bgAlpha, 16, 20, 29);
+            int surfaceColor = Color.argb(bgAlpha, 15, 19, 28);
 
             LinearLayout root = new LinearLayout(context);
             root.setOrientation(LinearLayout.VERTICAL);
-            root.setBackground(roundedRect(surfaceColor, Dim.dp(20), 0x553EA6FF, Dim.dp(1)));
+            root.setBackground(roundedRect(surfaceColor, Dim.dp(20), 0x663EA6FF, Dim.dp(1)));
             root.setPadding(Dim.dp(15), Dim.dp(14), Dim.dp(15), Dim.dp(14));
 
             float[] scale = {Math.max(0.7f, Math.min(1.8f, Settings.CAPTION_WORD_POPUP_SCALE.get() / 100f))};
+            boolean[] slowSpeech = {false};
 
-            // Header row: word + lang badge + TTS + Star + Close
+            // Header row: word + lang badge + TTS + slow TTS + Replay 3s + Star + Close
             LinearLayout header = new LinearLayout(context);
             header.setOrientation(LinearLayout.HORIZONTAL);
             header.setGravity(Gravity.CENTER_VERTICAL);
@@ -146,13 +151,16 @@ public final class CaptionWordLookupDialog {
             header.addView(wordBox, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
             TextView speakBtn = makeIconPill(context, "🔊", false);
+            TextView replayBtn = makeIconPill(context, "↶3", false);
+            replayBtn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
             TextView starBtn = makeIconPill(context, CaptionVocabularyStore.contains(word) ? "★" : "☆",
                     CaptionVocabularyStore.contains(word));
             if (CaptionVocabularyStore.contains(word)) starBtn.setTextColor(STAR_COLOR);
             TextView closeBtn = makeIconPill(context, "✕", false);
             addWithMargin(header, speakBtn, Dim.dp(4), 0);
-            addWithMargin(header, starBtn, Dim.dp(5), 0);
-            addWithMargin(header, closeBtn, Dim.dp(5), 0);
+            addWithMargin(header, replayBtn, Dim.dp(4), 0);
+            addWithMargin(header, starBtn, Dim.dp(4), 0);
+            addWithMargin(header, closeBtn, Dim.dp(4), 0);
             root.addView(header);
 
             ScrollView scroll = new ScrollView(context);
@@ -168,7 +176,9 @@ public final class CaptionWordLookupDialog {
             contextTop.setGravity(Gravity.CENTER_VERTICAL);
             TextView contextLabel = makeLabel(context, str("morphe_word_context_title"), TEXT_SECONDARY);
             contextTop.addView(contextLabel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            TextView slowBtn = makeSmallChip(context, "0.65x", false);
             TextView speakCtxBtn = makeSmallChip(context, "🔊 " + str("morphe_word_listen_sentence"), false);
+            addWithMargin(contextTop, slowBtn, 0, Dim.dp(4));
             contextTop.addView(speakCtxBtn);
             contextCard.addView(contextTop);
 
@@ -177,6 +187,7 @@ public final class CaptionWordLookupDialog {
             contextText.setTextColor(TEXT_PRIMARY);
             contextText.setPadding(0, Dim.dp(6), 0, 0);
             contextText.setTextIsSelectable(true);
+            applyTextDirection(contextText, sentence);
             contextCard.addView(contextText);
             content.addView(contextCard);
 
@@ -201,7 +212,7 @@ public final class CaptionWordLookupDialog {
             instantCard.addView(instantText);
             content.addView(instantCard);
 
-            // AI Context Explanation card
+            // AI Context Explanation card + quick follow-up chips
             content.addView(spacer(context, 9));
             LinearLayout aiCard = makeCard(context);
             LinearLayout aiTop = new LinearLayout(context);
@@ -212,27 +223,45 @@ public final class CaptionWordLookupDialog {
                     str("morphe_word_ai_title") + (aiCfg.isReady() ? " · " + aiCfg.provider().name() : ""),
                     ACCENT);
             aiTop.addView(aiLabel, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            TextView copyAiBtn = makeSmallChip(context, str("morphe_word_copy"), false);
             TextView askAiBtn = makeSmallChip(context, str("morphe_word_ask_ai"), true);
+            addWithMargin(aiTop, copyAiBtn, 0, Dim.dp(4));
             aiTop.addView(askAiBtn);
             aiCard.addView(aiTop);
 
             TextView aiBody = new TextView(context);
             aiBody.setTextColor(TEXT_PRIMARY);
             aiBody.setPadding(0, Dim.dp(6), 0, 0);
-            aiBody.setLineSpacing(Dim.dp(3), 1.15f);
+            aiBody.setLineSpacing(Dim.dp(3), 1.18f);
             aiBody.setTextIsSelectable(true);
             aiBody.setText(aiCfg.isReady()
                     ? str("morphe_word_ai_loading")
                     : str("morphe_word_ai_missing_key"));
+            applyTextDirection(aiBody, aiBody.getText().toString());
             aiCard.addView(aiBody);
+
+            // Follow-up AI quick chips (Examples / Synonyms / Word Family)
+            HorizontalScrollView followScroll = new HorizontalScrollView(context);
+            followScroll.setHorizontalScrollBarEnabled(false);
+            LinearLayout followRow = new LinearLayout(context);
+            followRow.setOrientation(LinearLayout.HORIZONTAL);
+            followRow.setPadding(0, Dim.dp(8), 0, 0);
+            TextView btnExamples = makeSmallChip(context, str("morphe_word_followup_examples"), false);
+            TextView btnSynonyms = makeSmallChip(context, str("morphe_word_followup_synonyms"), false);
+            TextView btnRoot = makeSmallChip(context, str("morphe_word_followup_root"), false);
+            addWithMargin(followRow, btnExamples, 0, Dim.dp(5));
+            addWithMargin(followRow, btnSynonyms, 0, Dim.dp(5));
+            followRow.addView(btnRoot);
+            followScroll.addView(followRow);
+            aiCard.addView(followScroll);
             content.addView(aiCard);
 
             scroll.addView(content);
             int maxHeight = Math.round(context.getResources().getDisplayMetrics().heightPixels * 0.56f);
             root.addView(scroll, new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, Math.min(maxHeight, Dim.dp(420))));
+                    ViewGroup.LayoutParams.MATCH_PARENT, Math.min(maxHeight, Dim.dp(435))));
 
-            // Footer toolbar: -A / A+, Copy AI, Saved Words, Edit Prompt
+            // Footer toolbar: -A / A+, Saved Words, Edit AI
             LinearLayout footer = new LinearLayout(context);
             footer.setOrientation(LinearLayout.HORIZONTAL);
             footer.setGravity(Gravity.CENTER_VERTICAL);
@@ -272,12 +301,24 @@ public final class CaptionWordLookupDialog {
                 scale[0] = next / 100f;
                 applySizes.run();
             });
-
-            speakBtn.setOnClickListener(v -> speak(ttsHolder[0], ttsReady[0], word, src));
-            speakCtxBtn.setOnClickListener(v -> speak(ttsHolder[0], ttsReady[0], sentence, src));
+            slowBtn.setOnClickListener(v -> {
+                slowSpeech[0] = !slowSpeech[0];
+                slowBtn.setTextColor(slowSpeech[0] ? ACCENT : TEXT_PRIMARY);
+                slowBtn.setBackground(roundedRect(slowSpeech[0] ? ACCENT_DARK : CHIP_BG, Dim.dp(9),
+                        slowSpeech[0] ? ACCENT : DIVIDER, Dim.dp(1)));
+                speak(ttsHolder[0], ttsReady[0], word, src, slowSpeech[0] ? 0.65f : 1.0f);
+            });
+            replayBtn.setOnClickListener(v -> VideoInformation.seekToRelative(-3_000L));
+            speakBtn.setOnClickListener(v -> speak(ttsHolder[0], ttsReady[0], word, src, slowSpeech[0] ? 0.65f : 1.0f));
+            speakCtxBtn.setOnClickListener(v -> speak(ttsHolder[0], ttsReady[0], sentence, src, slowSpeech[0] ? 0.65f : 1.0f));
             copyWordBtn.setOnClickListener(v -> {
                 String copyText = latestInstant[0].isEmpty() ? word : word + " — " + latestInstant[0];
                 copyToClipboard(context, "CaptionWord", copyText);
+                Utils.showToastShort(str("morphe_word_copied_toast"));
+            });
+            copyAiBtn.setOnClickListener(v -> {
+                String body = latestAi[0].isEmpty() ? aiBody.getText().toString() : latestAi[0];
+                copyToClipboard(context, "CaptionWordAI", word + "\n" + body);
                 Utils.showToastShort(str("morphe_word_copied_toast"));
             });
             starBtn.setOnClickListener(v -> {
@@ -326,7 +367,8 @@ public final class CaptionWordLookupDialog {
                         latestAi[0] = explanation;
                         Utils.runOnMainThread(() -> {
                             aiBody.setTextColor(TEXT_PRIMARY);
-                            aiBody.setText(explanation);
+                            aiBody.setText(formatMarkdown(explanation));
+                            applyTextDirection(aiBody, explanation);
                             askAiBtn.setEnabled(true);
                         });
                     } catch (Exception ex) {
@@ -341,7 +383,39 @@ public final class CaptionWordLookupDialog {
             };
             askAiBtn.setOnClickListener(v -> runAi.run());
 
-            // 1. Always fetch instant machine translation immediately
+            View.OnClickListener followClick = v -> {
+                String kind = v == btnExamples ? "examples" : (v == btnSynonyms ? "synonyms" : "root");
+                CaptionWordTranslator.AiConfig cfg = CaptionWordTranslator.AiConfig.fromSettings();
+                if (!cfg.isReady()) {
+                    aiBody.setTextColor(TEXT_SECONDARY);
+                    aiBody.setText(str("morphe_word_ai_missing_key"));
+                    return;
+                }
+                aiBody.setTextColor(TEXT_SECONDARY);
+                aiBody.setText(str("morphe_word_ai_loading"));
+                Utils.runOnBackgroundThread(() -> {
+                    try {
+                        String ans = translator.explainFollowUp(cfg, word, sentence, kind);
+                        latestAi[0] = ans;
+                        Utils.runOnMainThread(() -> {
+                            aiBody.setTextColor(TEXT_PRIMARY);
+                            aiBody.setText(formatMarkdown(ans));
+                            applyTextDirection(aiBody, ans);
+                        });
+                    } catch (Exception ex) {
+                        String msg = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
+                        Utils.runOnMainThread(() -> {
+                            aiBody.setTextColor(ERROR_COLOR);
+                            aiBody.setText("✕ " + msg);
+                        });
+                    }
+                });
+            };
+            btnExamples.setOnClickListener(followClick);
+            btnSynonyms.setOnClickListener(followClick);
+            btnRoot.setOnClickListener(followClick);
+
+            // 1. Instant cached/machine translation
             Utils.runOnBackgroundThread(() -> {
                 try {
                     String meaning = translator.translateInstant(word, src, dst);
@@ -349,6 +423,7 @@ public final class CaptionWordLookupDialog {
                     Utils.runOnMainThread(() -> {
                         instantText.setTextColor(Color.WHITE);
                         instantText.setText(meaning.isEmpty() ? word : meaning);
+                        applyTextDirection(instantText, meaning);
                     });
                 } catch (Exception ex) {
                     String msg = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
@@ -359,7 +434,7 @@ public final class CaptionWordLookupDialog {
                 }
             });
 
-            // 2. Automatically run AI explanation if enabled & configured
+            // 2. Auto AI explanation if enabled & configured
             if (Settings.CAPTION_WORD_USE_AI.get() && aiCfg.isReady()) {
                 runAi.run();
             }
@@ -381,7 +456,7 @@ public final class CaptionWordLookupDialog {
             if (w != null) {
                 w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
                 WindowManager.LayoutParams lp = w.getAttributes();
-                lp.width = Math.min(context.getResources().getDisplayMetrics().widthPixels - Dim.dp(24), Dim.dp(440));
+                lp.width = Math.min(context.getResources().getDisplayMetrics().widthPixels - Dim.dp(24), Dim.dp(450));
                 lp.gravity = Gravity.CENTER;
                 lp.dimAmount = 0.35f;
                 w.setAttributes(lp);
@@ -401,7 +476,7 @@ public final class CaptionWordLookupDialog {
 
             LinearLayout root = new LinearLayout(context);
             root.setOrientation(LinearLayout.VERTICAL);
-            root.setBackground(roundedRect(0xF0121620, Dim.dp(18), 0x44FFFFFF, Dim.dp(1)));
+            root.setBackground(roundedRect(0xF2121620, Dim.dp(18), 0x44FFFFFF, Dim.dp(1)));
             root.setPadding(Dim.dp(14), Dim.dp(12), Dim.dp(14), Dim.dp(12));
 
             LinearLayout header = new LinearLayout(context);
@@ -413,10 +488,16 @@ public final class CaptionWordLookupDialog {
             title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
             title.setTypeface(Typeface.DEFAULT_BOLD);
             header.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            TextView quizBtn = makeSmallChip(context, str("morphe_word_flashcards_btn"), true);
             TextView close = makeIconPill(context, "✕", false);
+            addWithMargin(header, quizBtn, 0, Dim.dp(5));
             close.setOnClickListener(v -> dialog.dismiss());
             header.addView(close);
             root.addView(header);
+
+            TextView stats = makeLabel(context, "", TEXT_SECONDARY);
+            stats.setPadding(Dim.dp(2), Dim.dp(4), 0, Dim.dp(4));
+            root.addView(stats);
 
             EditText search = new EditText(context);
             search.setHint(str("morphe_dual_captions_search_language"));
@@ -428,7 +509,7 @@ public final class CaptionWordLookupDialog {
             search.setPadding(Dim.dp(12), Dim.dp(8), Dim.dp(12), Dim.dp(8));
             LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            sp.setMargins(0, Dim.dp(8), 0, Dim.dp(8));
+            sp.setMargins(0, Dim.dp(4), 0, Dim.dp(8));
             root.addView(search, sp);
 
             ScrollView scroll = new ScrollView(context);
@@ -442,6 +523,7 @@ public final class CaptionWordLookupDialog {
                 String q = search.getText().toString().trim().toLowerCase(Locale.ROOT);
                 list.removeAllViews();
                 List<CaptionVocabularyStore.Entry> entries = CaptionVocabularyStore.list();
+                stats.setText(entries.size() + " · ✓ " + CaptionVocabularyStore.masteredCount());
                 int shown = 0;
                 for (CaptionVocabularyStore.Entry e : entries) {
                     if (!q.isEmpty()
@@ -458,16 +540,22 @@ public final class CaptionWordLookupDialog {
                     top.setOrientation(LinearLayout.HORIZONTAL);
                     top.setGravity(Gravity.CENTER_VERTICAL);
                     TextView w = new TextView(context);
-                    w.setText(e.word());
-                    w.setTextColor(STAR_COLOR);
+                    w.setText((e.mastered() ? "✓ " : "") + e.word());
+                    w.setTextColor(e.mastered() ? OK_COLOR : STAR_COLOR);
                     w.setTypeface(Typeface.DEFAULT_BOLD);
                     w.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
                     top.addView(w, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+                    TextView masterBtn = makeSmallChip(context, e.mastered() ? "✓" : "○", e.mastered());
+                    masterBtn.setOnClickListener(v -> {
+                        CaptionVocabularyStore.setMastered(e.word(), !e.mastered());
+                        render[0].run();
+                    });
                     TextView del = makeSmallChip(context, "✕", false);
                     del.setOnClickListener(v -> {
                         CaptionVocabularyStore.remove(e.word());
                         render[0].run();
                     });
+                    addWithMargin(top, masterBtn, 0, Dim.dp(4));
                     top.addView(del);
                     card.addView(top);
 
@@ -475,6 +563,7 @@ public final class CaptionWordLookupDialog {
                     tr.setText(e.translation());
                     tr.setTextColor(Color.WHITE);
                     tr.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+                    applyTextDirection(tr, e.translation());
                     card.addView(tr);
 
                     if (!e.context().isEmpty()) {
@@ -497,6 +586,8 @@ public final class CaptionWordLookupDialog {
             };
             render[0].run();
 
+            quizBtn.setOnClickListener(v -> showFlashcards(context, render[0]));
+
             search.addTextChangedListener(new TextWatcher() {
                 @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
                 @Override public void onTextChanged(CharSequence s, int start, int before, int count) { render[0].run(); }
@@ -506,21 +597,30 @@ public final class CaptionWordLookupDialog {
             LinearLayout footer = new LinearLayout(context);
             footer.setOrientation(LinearLayout.HORIZONTAL);
             footer.setPadding(0, Dim.dp(8), 0, 0);
-            TextView exportBtn = makeSmallChip(context, str("morphe_word_export_tsv"), true);
+            TextView exportTsvBtn = makeSmallChip(context, str("morphe_word_export_tsv"), true);
+            TextView exportJsonBtn = makeSmallChip(context, "JSON", false);
             TextView clearBtn = makeSmallChip(context, str("morphe_word_clear_all"), false);
-            exportBtn.setOnClickListener(v -> {
+            exportTsvBtn.setOnClickListener(v -> {
                 String tsv = CaptionVocabularyStore.exportTsv();
                 if (!tsv.isEmpty()) {
                     copyToClipboard(context, "SavedWordsTSV", tsv);
                     Utils.showToastShort(str("morphe_word_export_toast"));
                 }
             });
+            exportJsonBtn.setOnClickListener(v -> {
+                String json = CaptionVocabularyStore.exportJson();
+                if (!json.isEmpty() && !"[]".equals(json)) {
+                    copyToClipboard(context, "SavedWordsJSON", json);
+                    Utils.showToastShort(str("morphe_word_copied_toast"));
+                }
+            });
             clearBtn.setOnClickListener(v -> {
                 CaptionVocabularyStore.clear();
                 render[0].run();
             });
-            addWeighted(footer, exportBtn, 0, Dim.dp(4));
-            addWeighted(footer, clearBtn, Dim.dp(4), 0);
+            addWeighted(footer, exportTsvBtn, 0, Dim.dp(3));
+            addWeighted(footer, exportJsonBtn, Dim.dp(3), Dim.dp(3));
+            addWeighted(footer, clearBtn, Dim.dp(3), 0);
             root.addView(footer);
 
             dialog.setContentView(root);
@@ -528,7 +628,7 @@ public final class CaptionWordLookupDialog {
             if (w != null) {
                 w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
                 WindowManager.LayoutParams lp = w.getAttributes();
-                lp.width = Math.min(context.getResources().getDisplayMetrics().widthPixels - Dim.dp(24), Dim.dp(430));
+                lp.width = Math.min(context.getResources().getDisplayMetrics().widthPixels - Dim.dp(24), Dim.dp(435));
                 w.setAttributes(lp);
             }
             CaptionDialogs.show(dialog, () -> {});
@@ -537,11 +637,171 @@ public final class CaptionWordLookupDialog {
         }
     }
 
-    private static void speak(@Nullable TextToSpeech tts, boolean ready, String text, String lang) {
+    @SuppressLint("SetTextI18n")
+    private static void showFlashcards(Context context, Runnable onUpdate) {
+        List<CaptionVocabularyStore.Entry> cards = new ArrayList<>(CaptionVocabularyStore.list());
+        if (cards.isEmpty()) {
+            Utils.showToastShort(str("morphe_word_saved_empty"));
+            return;
+        }
+        Collections.shuffle(cards);
+        Dialog d = new Dialog(context);
+        d.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        d.setCanceledOnTouchOutside(true);
+
+        LinearLayout root = new LinearLayout(context);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackground(roundedRect(0xF5121620, Dim.dp(20), 0x663EA6FF, Dim.dp(1)));
+        root.setPadding(Dim.dp(16), Dim.dp(14), Dim.dp(16), Dim.dp(14));
+
+        int[] idx = {0};
+        boolean[] revealed = {false};
+
+        LinearLayout top = new LinearLayout(context);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        TextView progress = makeLabel(context, "", ACCENT);
+        top.addView(progress, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView close = makeIconPill(context, "✕", false);
+        close.setOnClickListener(v -> { d.dismiss(); onUpdate.run(); });
+        top.addView(close);
+        root.addView(top);
+
+        LinearLayout cardFace = makeCard(context);
+        cardFace.setGravity(Gravity.CENTER);
+        cardFace.setMinimumHeight(Dim.dp(190));
+        LinearLayout.LayoutParams cfp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cfp.setMargins(0, Dim.dp(10), 0, Dim.dp(10));
+        TextView wordTv = new TextView(context);
+        wordTv.setGravity(Gravity.CENTER);
+        wordTv.setTextColor(Color.WHITE);
+        wordTv.setTypeface(Typeface.DEFAULT_BOLD);
+        wordTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 24);
+        TextView ctxTv = new TextView(context);
+        ctxTv.setGravity(Gravity.CENTER);
+        ctxTv.setTextColor(TEXT_SECONDARY);
+        ctxTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        ctxTv.setPadding(0, Dim.dp(8), 0, 0);
+        TextView ansTv = new TextView(context);
+        ansTv.setGravity(Gravity.CENTER);
+        ansTv.setTextColor(OK_COLOR);
+        ansTv.setTypeface(Typeface.DEFAULT_BOLD);
+        ansTv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        ansTv.setPadding(0, Dim.dp(12), 0, 0);
+        cardFace.addView(wordTv);
+        cardFace.addView(ctxTv);
+        cardFace.addView(ansTv);
+        root.addView(cardFace, cfp);
+
+        Runnable render = () -> {
+            CaptionVocabularyStore.Entry e = cards.get(idx[0]);
+            progress.setText((idx[0] + 1) + " / " + cards.size());
+            wordTv.setText(e.word());
+            ctxTv.setText(e.context());
+            if (revealed[0]) {
+                ansTv.setText(e.translation());
+                ansTv.setTextColor(OK_COLOR);
+                applyTextDirection(ansTv, e.translation());
+            } else {
+                ansTv.setText(str("morphe_word_flashcard_tap"));
+                ansTv.setTextColor(ACCENT);
+            }
+        };
+        cardFace.setOnClickListener(v -> { revealed[0] = !revealed[0]; render.run(); });
+        render.run();
+
+        LinearLayout actions = new LinearLayout(context);
+        actions.setOrientation(LinearLayout.HORIZONTAL);
+        TextView againBtn = makeSmallChip(context, str("morphe_word_flashcard_again"), false);
+        TextView knowBtn = makeSmallChip(context, str("morphe_word_flashcard_know"), true);
+        againBtn.setOnClickListener(v -> {
+            CaptionVocabularyStore.setMastered(cards.get(idx[0]).word(), false);
+            idx[0] = (idx[0] + 1) % cards.size();
+            revealed[0] = false;
+            render.run();
+        });
+        knowBtn.setOnClickListener(v -> {
+            CaptionVocabularyStore.setMastered(cards.get(idx[0]).word(), true);
+            idx[0] = (idx[0] + 1) % cards.size();
+            revealed[0] = false;
+            render.run();
+        });
+        addWeighted(actions, againBtn, 0, Dim.dp(4));
+        addWeighted(actions, knowBtn, Dim.dp(4), 0);
+        root.addView(actions);
+
+        d.setContentView(root);
+        Window w = d.getWindow();
+        if (w != null) {
+            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
+            WindowManager.LayoutParams lp = w.getAttributes();
+            lp.width = Math.min(context.getResources().getDisplayMetrics().widthPixels - Dim.dp(28), Dim.dp(410));
+            w.setAttributes(lp);
+        }
+        CaptionDialogs.show(d, onUpdate);
+    }
+
+    /** Formats simple Markdown (**bold**, ### headings) cleanly without stray syntax characters. */
+    static CharSequence formatMarkdown(String raw) {
+        if (raw == null || raw.isEmpty()) return "";
+        SpannableStringBuilder out = new SpannableStringBuilder();
+        String[] lines = raw.replace("\r\n", "\n").split("\n", -1);
+        for (int li = 0; li < lines.length; li++) {
+            String line = lines[li];
+            boolean isHeading = false;
+            if (line.startsWith("### ")) { line = line.substring(4); isHeading = true; }
+            else if (line.startsWith("## ")) { line = line.substring(3); isHeading = true; }
+            else if (line.startsWith("# ")) { line = line.substring(2); isHeading = true; }
+            int lineStart = out.length();
+            int pos = 0;
+            while (pos < line.length()) {
+                int boldStart = line.indexOf("**", pos);
+                if (boldStart < 0) {
+                    out.append(line.substring(pos));
+                    break;
+                }
+                int boldEnd = line.indexOf("**", boldStart + 2);
+                if (boldEnd < 0) {
+                    out.append(line.substring(pos));
+                    break;
+                }
+                out.append(line.substring(pos, boldStart));
+                int spanStart = out.length();
+                out.append(line.substring(boldStart + 2, boldEnd));
+                out.setSpan(new StyleSpan(Typeface.BOLD), spanStart, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                pos = boldEnd + 2;
+            }
+            if (isHeading && out.length() > lineStart) {
+                out.setSpan(new StyleSpan(Typeface.BOLD), lineStart, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                out.setSpan(new ForegroundColorSpan(ACCENT), lineStart, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            if (li < lines.length - 1) out.append('\n');
+        }
+        return out;
+    }
+
+    static boolean containsArabic(@Nullable String text) {
+        if (text == null) return false;
+        for (int i = 0; i < text.length(); i++) {
+            char c = text.charAt(i);
+            if (c >= 0x0600 && c <= 0x06FF) return true;
+        }
+        return false;
+    }
+
+    private static void applyTextDirection(TextView tv, String text) {
+        boolean rtl = containsArabic(text);
+        tv.setTextDirection(rtl ? View.TEXT_DIRECTION_RTL : View.TEXT_DIRECTION_LTR);
+        tv.setGravity(rtl ? Gravity.START | Gravity.RIGHT : Gravity.START | Gravity.LEFT);
+    }
+
+    private static void speak(@Nullable TextToSpeech tts, boolean ready, String text, String lang, float rate) {
         if (tts == null || !ready || text.isEmpty()) return;
         try {
             String clean = lang == null || lang.isEmpty() || "auto".equalsIgnoreCase(lang) ? "en" : lang;
             tts.setLanguage(Locale.forLanguageTag(clean));
+            tts.setSpeechRate(rate);
             tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "caption-word-tts");
         } catch (Exception ex) {
             Logger.printDebug(() -> "TTS speak failed: " + ex.getMessage());
@@ -568,7 +828,7 @@ public final class CaptionWordLookupDialog {
     }
 
     private static CharSequence highlightWord(String sentence, String word) {
-        SpannableString span = new SpannableString(sentence);
+        SpannableStringBuilder span = new SpannableStringBuilder(sentence);
         String lowerS = sentence.toLowerCase(Locale.ROOT);
         String lowerW = word.toLowerCase(Locale.ROOT);
         int idx = lowerS.indexOf(lowerW);
@@ -623,9 +883,9 @@ public final class CaptionWordLookupDialog {
         TextView tv = new TextView(context);
         tv.setText(icon);
         tv.setTextColor(accent ? ACCENT : TEXT_PRIMARY);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         tv.setGravity(Gravity.CENTER);
-        tv.setPadding(Dim.dp(10), Dim.dp(6), Dim.dp(10), Dim.dp(6));
+        tv.setPadding(Dim.dp(9), Dim.dp(6), Dim.dp(9), Dim.dp(6));
         tv.setBackground(roundedRect(accent ? ACCENT_DARK : CHIP_BG, Dim.dp(10), accent ? ACCENT : DIVIDER, Dim.dp(1)));
         return tv;
     }
@@ -634,10 +894,10 @@ public final class CaptionWordLookupDialog {
         TextView tv = new TextView(context);
         tv.setText(label);
         tv.setTextColor(accent ? ACCENT : TEXT_PRIMARY);
-        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         tv.setTypeface(Typeface.DEFAULT_BOLD);
         tv.setGravity(Gravity.CENTER);
-        tv.setPadding(Dim.dp(9), Dim.dp(6), Dim.dp(9), Dim.dp(6));
+        tv.setPadding(Dim.dp(8), Dim.dp(6), Dim.dp(8), Dim.dp(6));
         tv.setBackground(roundedRect(accent ? ACCENT_DARK : CHIP_BG, Dim.dp(9), accent ? ACCENT : DIVIDER, Dim.dp(1)));
         return tv;
     }

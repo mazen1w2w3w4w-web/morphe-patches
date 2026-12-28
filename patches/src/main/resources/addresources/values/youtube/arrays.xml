@@ -1107,15 +1107,29 @@
     <!-- video.codecs.disableVideoCodecsPatch -->
     <string-array name="morphe_video_codec_entries">
         <item>@string/morphe_video_codec_entry_default</item>
+        <item>@string/morphe_video_codec_entry_smart_save</item>
         <item>@string/morphe_video_codec_entry_av1</item>
         <item>@string/morphe_video_codec_entry_vp9</item>
         <item>@string/morphe_video_codec_entry_avc</item>
     </string-array>
-    <string-array name="morphe_video_codec_entry_values">
+    <string-array name="morphe_video_codec_entry_values" translatable="false">
         <item>DEFAULT</item>
+        <item>SMART_SAVE</item>
         <item>AV1</item>
         <item>VP9</item>
         <item>AVC</item>
+    </string-array>
+    <string-array name="morphe_data_saver_profile_entries">
+        <item>@string/morphe_saver_profile_max</item>
+        <item>@string/morphe_saver_profile_balanced</item>
+        <item>@string/morphe_saver_profile_saver</item>
+        <item>@string/morphe_saver_profile_ultra</item>
+    </string-array>
+    <string-array name="morphe_data_saver_profile_entry_values" translatable="false">
+        <item>MAX_QUALITY</item>
+        <item>BALANCED</item>
+        <item>DATA_SAVER</item>
+        <item>ULTRA_SAVER</item>
     </string-array>
 
     <!-- video.quality.rememberVideoQualityPatch -->

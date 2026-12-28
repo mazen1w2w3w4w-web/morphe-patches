@@ -35,7 +35,9 @@ public class VideoCodecListPreference extends CustomDialogListPreference {
         if (VideoCodec.AVC.name().equals(value) && !DisableVideoCodecsPatch.isAvcAvailable()) {
             String note = str("morphe_video_codec_avc_not_available");
             summary = summary == null ? note : summary + "\n\n" + note;
-        } else if (VideoCodec.AV1.name().equals(value) || DisableVideoCodecsPatch.forceAv1Support()) {
+        } else if (VideoCodec.SMART_SAVE.name().equals(value)
+                || VideoCodec.AV1.name().equals(value)
+                || DisableVideoCodecsPatch.forceAv1Support()) {
             String note = DisableVideoCodecsPatch.describeAv1Decoders();
             summary = summary == null ? note : summary + "\n\n" + note;
         }

@@ -31,8 +31,14 @@ public final class CaptionVocabularyStore {
             String language,
             String videoId,
             long timestampMs,
-            long savedAtMs
-    ) {}
+            long savedAtMs,
+            boolean mastered
+    ) {
+        public Entry(String word, String translation, String context, String language,
+                     String videoId, long timestampMs, long savedAtMs) {
+            this(word, translation, context, language, videoId, timestampMs, savedAtMs, false);
+        }
+    }
 
     private CaptionVocabularyStore() {}
 
@@ -54,7 +60,8 @@ public final class CaptionVocabularyStore {
                         o.optString("l", ""),
                         o.optString("v", ""),
                         o.optLong("ts", 0L),
-                        o.optLong("sa", 0L)
+                        o.optLong("sa", 0L),
+                        o.optBoolean("m", false)
                 ));
             }
             return out;
@@ -66,6 +73,14 @@ public final class CaptionVocabularyStore {
 
     public static synchronized int count() {
         return list().size();
+    }
+
+    public static synchronized int masteredCount() {
+        int n = 0;
+        for (Entry e : list()) {
+            if (e.mastered()) n++;
+        }
+        return n;
     }
 
     public static synchronized boolean contains(String word) {
@@ -87,6 +102,22 @@ public final class CaptionVocabularyStore {
             current.remove(current.size() - 1);
         }
         write(current);
+    }
+
+    public static synchronized void setMastered(String word, boolean mastered) {
+        String target = normalize(word);
+        List<Entry> current = list();
+        boolean changed = false;
+        for (int i = 0; i < current.size(); i++) {
+            Entry e = current.get(i);
+            if (normalize(e.word()).equals(target) && e.mastered() != mastered) {
+                current.set(i, new Entry(e.word(), e.translation(), e.context(), e.language(),
+                        e.videoId(), e.timestampMs(), e.savedAtMs(), mastered));
+                changed = true;
+                break;
+            }
+        }
+        if (changed) write(current);
     }
 
     public static synchronized void remove(String word) {
@@ -111,6 +142,26 @@ public final class CaptionVocabularyStore {
         return sb.toString();
     }
 
+    /** Exports saved words as readable JSON array. */
+    public static synchronized String exportJson() {
+        JSONArray arr = new JSONArray();
+        for (Entry e : list()) {
+            try {
+                arr.put(new JSONObject()
+                        .put("word", e.word())
+                        .put("translation", e.translation())
+                        .put("context", e.context())
+                        .put("language", e.language())
+                        .put("mastered", e.mastered()));
+            } catch (JSONException ignored) {}
+        }
+        try {
+            return arr.toString(2);
+        } catch (JSONException ignored) {
+            return arr.toString();
+        }
+    }
+
     private static void write(List<Entry> entries) {
         JSONArray arr = new JSONArray();
         for (Entry e : entries) {
@@ -122,7 +173,8 @@ public final class CaptionVocabularyStore {
                         .put("l", e.language())
                         .put("v", e.videoId())
                         .put("ts", e.timestampMs())
-                        .put("sa", e.savedAtMs()));
+                        .put("sa", e.savedAtMs())
+                        .put("m", e.mastered()));
             } catch (JSONException ignored) {}
         }
         Settings.CAPTION_SAVED_WORDS.save(arr.toString());

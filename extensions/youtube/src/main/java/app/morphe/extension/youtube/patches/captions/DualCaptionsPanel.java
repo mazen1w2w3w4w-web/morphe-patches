@@ -47,18 +47,23 @@ import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.requests.Requester;
 import app.morphe.extension.shared.ui.Dim;
+import app.morphe.extension.youtube.patches.CodecDataSaverPolicy;
+import app.morphe.extension.youtube.patches.CodecDataSaverPolicy.DataSaverProfile;
+import app.morphe.extension.youtube.patches.DisableVideoCodecsPatch;
+import app.morphe.extension.youtube.patches.DisableVideoCodecsPatch.VideoCodec;
 import app.morphe.extension.youtube.patches.VideoInformation;
 import app.morphe.extension.youtube.patches.captions.CaptionAppearanceStyle.Field;
+import app.morphe.extension.youtube.patches.playback.quality.RememberVideoQualityPatch;
 import app.morphe.extension.youtube.settings.Settings;
 import app.morphe.extension.youtube.settings.preference.captions.CaptionAppearanceEditor;
 
 /**
- * Rich 3-tab floating control panel inspired by Language Reactor:
+ * Rich 4-tab floating control studio inspired by Language Reactor:
  * <ol>
- *     <li>Control: display mode (Dual/Primary/Secondary/Off), languages + swap, playback speed, replay skip, quick position</li>
- *     <li>Style: 4 instant presets, primary/secondary/background colors, live opacity/position/width/size/gap sliders, reset &amp; full editor</li>
- *     <li>AI &amp; API: 11 providers (free Google/Edge, MyMemory, LibreTranslate, DeepL, Gemini, OpenAI, Groq, OpenRouter, DeepSeek, Claude, Custom),
- *     suggested model chips, key show/hide/paste/clear, 6 prompt styles (incl. Egyptian &amp; literal), custom prompt, temperature, fallback &amp; live test</li>
+ *     <li>Control: display mode, languages + swap, A-B shadowing loop, speed &amp; replay, live tappable words &amp; vocabulary</li>
+ *     <li>Style: 6 instant presets, colors, live opacity/position/width/size/gap/popup sliders &amp; full editor</li>
+ *     <li>AI &amp; API: 11 providers, 6 AI styles, custom prompts, dedicated word lookup AI, cache clear &amp; live tests</li>
+ *     <li>Codec &amp; Data: Smart Save (AV1 → VP9 → AVC fallback), Force AV1, data-saver profiles, resolution caps &amp; MB/h meter</li>
  * </ol>
  */
 @SuppressWarnings("deprecation")
@@ -77,7 +82,7 @@ public final class DualCaptionsPanel {
     private static final String[] PINNED_LANGUAGES = {
             "ar", "en", "fr", "de", "es", "tr", "ja", "ko", "zh-Hans", "ru", "it", "pt", "hi", "ur", "fa"
     };
-    private static final float[] SPEED_PRESETS = {0.75f, 0.9f, 1.0f, 1.25f, 1.5f};
+    private static final float[] SPEED_PRESETS = {0.5f, 0.75f, 0.9f, 1.0f, 1.25f, 1.5f, 2.0f};
 
     // Matches CaptionAppearanceStyle.COLORS order: white, black, yellow, cyan, green, red, blue.
     private static final int[] SWATCH_COLORS = {
@@ -99,6 +104,11 @@ public final class DualCaptionsPanel {
         showTab(context, 2);
     }
 
+    /** Opens directly on the Codec &amp; Data Saver tab. */
+    public static void showCodecSettings(Context context) {
+        showTab(context, 3);
+    }
+
     private static void showTab(Context context, int initialTab) {
         try {
             Dialog dialog = new Dialog(context);
@@ -112,7 +122,7 @@ public final class DualCaptionsPanel {
             if (window != null) {
                 window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
                 WindowManager.LayoutParams lp = window.getAttributes();
-                lp.width = Math.min(context.getResources().getDisplayMetrics().widthPixels - Dim.dp(20), Dim.dp(460));
+                lp.width = Math.min(context.getResources().getDisplayMetrics().widthPixels - Dim.dp(20), Dim.dp(470));
                 lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
                 lp.gravity = Gravity.CENTER;
                 lp.dimAmount = 0.35f;
@@ -143,8 +153,9 @@ public final class DualCaptionsPanel {
         title.setTypeface(Typeface.DEFAULT_BOLD);
         TextView badge = makeHint(context,
                 providerShortName(Settings.CAPTION_TRANSLATE_PROVIDER.get()) + " · "
-                        + effectivePrimaryLanguage().toUpperCase(Locale.ROOT) + " / "
-                        + effectiveSecondaryLanguage().toUpperCase(Locale.ROOT),
+                        + effectivePrimaryLanguage().toUpperCase(Locale.ROOT) + "/"
+                        + effectiveSecondaryLanguage().toUpperCase(Locale.ROOT) + " · "
+                        + DisableVideoCodecsPatch.getVideoCodec().name(),
                 ACCENT);
         badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
         titleBox.addView(title);
@@ -170,17 +181,23 @@ public final class DualCaptionsPanel {
             outer.addView(warn);
         }
 
-        // 3 Tabs
+        // 4 Tabs
         LinearLayout tabRow = new LinearLayout(context);
         tabRow.setOrientation(LinearLayout.HORIZONTAL);
-        tabRow.setWeightSum(3f);
+        tabRow.setWeightSum(4f);
         tabRow.setPadding(0, Dim.dp(10), 0, Dim.dp(8));
         TextView tabControl = makeModeChip(context, str("morphe_dual_captions_tab_control"));
         TextView tabStyle = makeModeChip(context, str("morphe_dual_captions_tab_style"));
         TextView tabApi = makeModeChip(context, str("morphe_dual_captions_tab_api"));
-        addWeighted(tabRow, tabControl, 0, Dim.dp(3));
-        addWeighted(tabRow, tabStyle, Dim.dp(3), Dim.dp(3));
-        addWeighted(tabRow, tabApi, Dim.dp(3), 0);
+        TextView tabCodec = makeModeChip(context, str("morphe_dual_captions_tab_codec"));
+        for (TextView t : new TextView[]{tabControl, tabStyle, tabApi, tabCodec}) {
+            t.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+            t.setPadding(Dim.dp(2), Dim.dp(8), Dim.dp(2), Dim.dp(8));
+        }
+        addWeighted(tabRow, tabControl, 0, Dim.dp(2));
+        addWeighted(tabRow, tabStyle, Dim.dp(2), Dim.dp(2));
+        addWeighted(tabRow, tabApi, Dim.dp(2), Dim.dp(2));
+        addWeighted(tabRow, tabCodec, Dim.dp(2), 0);
         outer.addView(tabRow);
 
         ScrollView scroll = new ScrollView(context);
@@ -190,14 +207,15 @@ public final class DualCaptionsPanel {
 
         Runnable refreshBadge = () -> badge.setText(
                 providerShortName(Settings.CAPTION_TRANSLATE_PROVIDER.get()) + " · "
-                        + effectivePrimaryLanguage().toUpperCase(Locale.ROOT) + " / "
-                        + effectiveSecondaryLanguage().toUpperCase(Locale.ROOT));
+                        + effectivePrimaryLanguage().toUpperCase(Locale.ROOT) + "/"
+                        + effectiveSecondaryLanguage().toUpperCase(Locale.ROOT) + " · "
+                        + DisableVideoCodecsPatch.getVideoCodec().name());
 
         LinearLayout[] styleTabHolder = new LinearLayout[1];
         LinearLayout controlTab = buildControlTab(context, refreshBadge);
         LinearLayout apiTab = buildApiTab(context, dialog, refreshBadge);
+        LinearLayout codecTab = buildCodecTab(context, refreshBadge);
         styleTabHolder[0] = buildStyleTab(context, () -> {
-            // Rebuild style tab cleanly after preset or reset so all sliders reflect saved values.
             int idx = contentHost.indexOfChild(styleTabHolder[0]);
             if (idx >= 0) {
                 LinearLayout rebuilt = buildStyleTab(context, () -> showTabRebuild(dialog, context, 1));
@@ -210,45 +228,29 @@ public final class DualCaptionsPanel {
         contentHost.addView(controlTab);
         contentHost.addView(styleTabHolder[0]);
         contentHost.addView(apiTab);
+        contentHost.addView(codecTab);
 
-        int maxHeight = Math.round(context.getResources().getDisplayMetrics().heightPixels * 0.66f);
+        int maxHeight = Math.round(context.getResources().getDisplayMetrics().heightPixels * 0.67f);
         scroll.addView(contentHost);
         outer.addView(scroll, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Math.min(maxHeight, Dim.dp(480))));
+                ViewGroup.LayoutParams.MATCH_PARENT, Math.min(maxHeight, Dim.dp(490))));
 
-        Runnable[] selectTab = new Runnable[3];
-        selectTab[0] = () -> {
-            styleModeChip(tabControl, true);
-            styleModeChip(tabStyle, false);
-            styleModeChip(tabApi, false);
-            controlTab.setVisibility(View.VISIBLE);
-            styleTabHolder[0].setVisibility(View.GONE);
-            apiTab.setVisibility(View.GONE);
-            scroll.scrollTo(0, 0);
-        };
-        selectTab[1] = () -> {
-            styleModeChip(tabControl, false);
-            styleModeChip(tabStyle, true);
-            styleModeChip(tabApi, false);
-            controlTab.setVisibility(View.GONE);
-            styleTabHolder[0].setVisibility(View.VISIBLE);
-            apiTab.setVisibility(View.GONE);
-            scroll.scrollTo(0, 0);
-        };
-        selectTab[2] = () -> {
-            styleModeChip(tabControl, false);
-            styleModeChip(tabStyle, false);
-            styleModeChip(tabApi, true);
-            controlTab.setVisibility(View.GONE);
-            styleTabHolder[0].setVisibility(View.GONE);
-            apiTab.setVisibility(View.VISIBLE);
-            scroll.scrollTo(0, 0);
-        };
-        tabControl.setOnClickListener(v -> selectTab[0].run());
-        tabStyle.setOnClickListener(v -> selectTab[1].run());
-        tabApi.setOnClickListener(v -> selectTab[2].run());
+        TextView[] tabButtons = {tabControl, tabStyle, tabApi, tabCodec};
+        Runnable[] selectTab = new Runnable[4];
+        for (int i = 0; i < 4; i++) {
+            final int tabIdx = i;
+            selectTab[i] = () -> {
+                for (int j = 0; j < 4; j++) styleModeChip(tabButtons[j], j == tabIdx);
+                controlTab.setVisibility(tabIdx == 0 ? View.VISIBLE : View.GONE);
+                styleTabHolder[0].setVisibility(tabIdx == 1 ? View.VISIBLE : View.GONE);
+                apiTab.setVisibility(tabIdx == 2 ? View.VISIBLE : View.GONE);
+                codecTab.setVisibility(tabIdx == 3 ? View.VISIBLE : View.GONE);
+                scroll.scrollTo(0, 0);
+            };
+            tabButtons[i].setOnClickListener(v -> selectTab[tabIdx].run());
+        }
 
-        int clamped = Math.max(0, Math.min(2, initialTab));
+        int clamped = Math.max(0, Math.min(3, initialTab));
         selectTab[clamped].run();
         return outer;
     }
@@ -373,22 +375,54 @@ public final class DualCaptionsPanel {
 
         LinearLayout skipRow = new LinearLayout(context);
         skipRow.setOrientation(LinearLayout.HORIZONTAL);
-        skipRow.setWeightSum(3f);
+        skipRow.setWeightSum(4f);
         skipRow.setPadding(0, Dim.dp(8), 0, 0);
         TextView back10 = makePillButton(context, "↶ 10s", false);
         TextView back5 = makePillButton(context, "↶ 5s", false);
+        TextView back3 = makePillButton(context, "↶ 3s", false);
         TextView fwd5 = makePillButton(context, "5s ↷", false);
-        for (TextView b : new TextView[]{back10, back5, fwd5}) {
+        for (TextView b : new TextView[]{back10, back5, back3, fwd5}) {
             b.setGravity(Gravity.CENTER);
-            b.setPadding(Dim.dp(6), Dim.dp(8), Dim.dp(6), Dim.dp(8));
+            b.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+            b.setPadding(Dim.dp(4), Dim.dp(8), Dim.dp(4), Dim.dp(8));
         }
         back10.setOnClickListener(v -> VideoInformation.seekToRelative(-10_000L));
         back5.setOnClickListener(v -> VideoInformation.seekToRelative(-5_000L));
+        back3.setOnClickListener(v -> VideoInformation.seekToRelative(-3_000L));
         fwd5.setOnClickListener(v -> VideoInformation.seekToRelative(5_000L));
-        addWeighted(skipRow, back10, 0, Dim.dp(3));
-        addWeighted(skipRow, back5, Dim.dp(3), Dim.dp(3));
-        addWeighted(skipRow, fwd5, Dim.dp(3), 0);
+        addWeighted(skipRow, back10, 0, Dim.dp(2));
+        addWeighted(skipRow, back5, Dim.dp(2), Dim.dp(2));
+        addWeighted(skipRow, back3, Dim.dp(2), Dim.dp(2));
+        addWeighted(skipRow, fwd5, Dim.dp(2), 0);
         toolsCard.addView(skipRow);
+
+        // A-B Shadowing Loop controls
+        LinearLayout loopRow = new LinearLayout(context);
+        loopRow.setOrientation(LinearLayout.HORIZONTAL);
+        loopRow.setWeightSum(4f);
+        loopRow.setPadding(0, Dim.dp(8), 0, 0);
+        TextView btnSetA = makeModeChip(context, "A ←");
+        TextView btnSetB = makeModeChip(context, "→ B");
+        TextView btnLoopToggle = makeModeChip(context, CaptionLoopController.statusText());
+        TextView btnLoopClear = makeModeChip(context, "✕ A-B");
+        for (TextView lb : new TextView[]{btnSetA, btnSetB, btnLoopToggle, btnLoopClear}) {
+            lb.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
+            lb.setPadding(Dim.dp(2), Dim.dp(7), Dim.dp(2), Dim.dp(7));
+        }
+        Runnable refreshLoop = () -> {
+            btnLoopToggle.setText(CaptionLoopController.statusText());
+            styleModeChip(btnLoopToggle, CaptionLoopController.isActive());
+        };
+        refreshLoop.run();
+        btnSetA.setOnClickListener(v -> { CaptionLoopController.setA(); refreshLoop.run(); });
+        btnSetB.setOnClickListener(v -> { CaptionLoopController.setB(); refreshLoop.run(); });
+        btnLoopToggle.setOnClickListener(v -> { CaptionLoopController.toggle(); refreshLoop.run(); });
+        btnLoopClear.setOnClickListener(v -> { CaptionLoopController.clear(); refreshLoop.run(); });
+        addWeighted(loopRow, btnSetA, 0, Dim.dp(2));
+        addWeighted(loopRow, btnSetB, Dim.dp(2), Dim.dp(2));
+        addWeighted(loopRow, btnLoopToggle, Dim.dp(2), Dim.dp(2));
+        addWeighted(loopRow, btnLoopClear, Dim.dp(2), 0);
+        toolsCard.addView(loopRow);
         body.addView(toolsCard);
 
         // Quick Position Presets
@@ -532,27 +566,33 @@ public final class DualCaptionsPanel {
         LinearLayout body = new LinearLayout(context);
         body.setOrientation(LinearLayout.VERTICAL);
 
-        // 4 Instant Presets
+        // 6 Instant Presets
         body.addView(makeSectionLabel(context, str("morphe_dual_captions_presets_title")));
+        HorizontalScrollView presetScroll = new HorizontalScrollView(context);
+        presetScroll.setHorizontalScrollBarEnabled(false);
         LinearLayout presetGrid = new LinearLayout(context);
         presetGrid.setOrientation(LinearLayout.HORIZONTAL);
-        presetGrid.setWeightSum(4f);
-        TextView pClassic = makeModeChip(context, str("morphe_dual_captions_preset_classic"));
-        TextView pStudy = makeModeChip(context, str("morphe_dual_captions_preset_study"));
-        TextView pCinema = makeModeChip(context, str("morphe_dual_captions_preset_cinema"));
-        TextView pSoft = makeModeChip(context, str("morphe_dual_captions_preset_soft"));
-        for (TextView tv : new TextView[]{pClassic, pStudy, pCinema, pSoft}) {
-            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        String[] presetNames = {
+                str("morphe_dual_captions_preset_classic"),
+                str("morphe_dual_captions_preset_study"),
+                str("morphe_dual_captions_preset_cinema"),
+                str("morphe_dual_captions_preset_soft"),
+                str("morphe_dual_captions_preset_oled"),
+                str("morphe_dual_captions_preset_minimal"),
+        };
+        for (int pi = 0; pi < presetNames.length; pi++) {
+            final int pIdx = pi;
+            TextView pv = makeModeChip(context, presetNames[pi]);
+            pv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+            pv.setPadding(Dim.dp(11), Dim.dp(8), Dim.dp(11), Dim.dp(8));
+            pv.setOnClickListener(v -> { applyStylePreset(pIdx); rebuildStyle.run(); });
+            LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            pp.setMargins(0, 0, Dim.dp(5), 0);
+            presetGrid.addView(pv, pp);
         }
-        pClassic.setOnClickListener(v -> { applyStylePreset(0); rebuildStyle.run(); });
-        pStudy.setOnClickListener(v -> { applyStylePreset(1); rebuildStyle.run(); });
-        pCinema.setOnClickListener(v -> { applyStylePreset(2); rebuildStyle.run(); });
-        pSoft.setOnClickListener(v -> { applyStylePreset(3); rebuildStyle.run(); });
-        addWeighted(presetGrid, pClassic, 0, Dim.dp(2));
-        addWeighted(presetGrid, pStudy, Dim.dp(2), Dim.dp(2));
-        addWeighted(presetGrid, pCinema, Dim.dp(2), Dim.dp(2));
-        addWeighted(presetGrid, pSoft, Dim.dp(2), 0);
-        body.addView(presetGrid);
+        presetScroll.addView(presetGrid);
+        body.addView(presetScroll);
 
         // Color swatches card
         body.addView(spacer(context, 10));
@@ -714,6 +754,14 @@ public final class DualCaptionsPanel {
             case 3 -> { // Soft: cyan secondary, black 40% bg
                 primary = primary.with(Field.TEXT_COLOR, 0).with(Field.LINE_COLOR, 1).with(Field.LINE_OPACITY, 4).with(Field.TEXT_OPACITY, 9);
                 secondary = secondary.with(Field.TEXT_COLOR, 3).with(Field.LINE_COLOR, 1).with(Field.LINE_OPACITY, 4).with(Field.TEXT_OPACITY, 9);
+            }
+            case 4 -> { // OLED: solid black 100% bg, high-contrast white & yellow text
+                primary = primary.with(Field.TEXT_COLOR, 0).with(Field.LINE_COLOR, 1).with(Field.LINE_OPACITY, 10).with(Field.TEXT_OPACITY, 10);
+                secondary = secondary.with(Field.TEXT_COLOR, 2).with(Field.LINE_COLOR, 1).with(Field.LINE_OPACITY, 10).with(Field.TEXT_OPACITY, 10);
+            }
+            case 5 -> { // Minimal: clean transparent bg + outline, crisp white & cyan text
+                primary = primary.with(Field.TEXT_COLOR, 0).with(Field.LINE_OPACITY, 0).with(Field.SHADOW, CaptionAppearanceStyle.OUTLINE).with(Field.TEXT_OPACITY, 9);
+                secondary = secondary.with(Field.TEXT_COLOR, 3).with(Field.LINE_OPACITY, 0).with(Field.SHADOW, CaptionAppearanceStyle.OUTLINE).with(Field.TEXT_OPACITY, 8);
             }
         }
         Settings.BILINGUAL_CAPTION_STYLE.save(primary.encode());
@@ -1231,6 +1279,245 @@ public final class DualCaptionsPanel {
         addWeighted(btnRow, testBtn, 0, Dim.dp(4));
         addWeighted(btnRow, saveBtn, Dim.dp(4), 0);
         body.addView(btnRow);
+
+        TextView clearCacheBtn = makePillButton(context,
+                "🗑 " + str("morphe_dual_captions_clear_cache") + " (" + CaptionWordTranslator.cacheSize() + ")", false);
+        clearCacheBtn.setGravity(Gravity.CENTER);
+        clearCacheBtn.setPadding(Dim.dp(10), Dim.dp(8), Dim.dp(10), Dim.dp(8));
+        LinearLayout.LayoutParams ccp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ccp.setMargins(0, Dim.dp(4), 0, 0);
+        clearCacheBtn.setOnClickListener(v -> {
+            CaptionWordTranslator.clearCache();
+            CaptionTracks.resetCaptionTranslator();
+            clearCacheBtn.setText("🗑 " + str("morphe_dual_captions_clear_cache") + " (0)");
+            Utils.showToastShort(str("morphe_dual_captions_cache_cleared"));
+        });
+        body.addView(clearCacheBtn, ccp);
+        return body;
+    }
+
+    // -------------------------------------------------------------------------
+    // Tab 4: Codec & Data Saver (Smart Save AV1->VP9->AVC, Encoding Cap, MB/h)
+    // -------------------------------------------------------------------------
+    @SuppressLint("SetTextI18n")
+    private static LinearLayout buildCodecTab(Context context, Runnable refreshBadge) {
+        LinearLayout body = new LinearLayout(context);
+        body.setOrientation(LinearLayout.VERTICAL);
+
+        VideoCodec[] selectedCodec = {Settings.VIDEO_CODEC.get()};
+        DataSaverProfile[] selectedProfile = {Settings.DATA_SAVER_PROFILE.get()};
+        int[] selectedCap = {Settings.CODEC_BITRATE_CAP_RES.get()};
+
+        // Live status card
+        body.addView(makeSectionLabel(context, str("morphe_codec_panel_status_title")));
+        LinearLayout statusCard = makeCard(context);
+        TextView netLine = makeHint(context, "", TEXT_PRIMARY);
+        TextView decoderLine = makeHint(context, DisableVideoCodecsPatch.describeAv1Decoders(), TEXT_SECONDARY);
+        decoderLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        TextView videoCodecLine = makeHint(context,
+                RememberVideoQualityPatch.describeCurrentVideoCodecs(VideoInformation.getVideoId()), ACCENT);
+        videoCodecLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        TextView estimateLine = makeHint(context, "", OK_COLOR);
+        estimateLine.setTypeface(Typeface.DEFAULT_BOLD);
+        statusCard.addView(netLine);
+        statusCard.addView(decoderLine);
+        statusCard.addView(videoCodecLine);
+        statusCard.addView(estimateLine);
+        body.addView(statusCard);
+
+        // Switches (declared before refreshStatus so live estimate reflects HDR/mobile toggles)
+        Switch forceAv1Switch = new Switch(context);
+        Switch autoFallbackSwitch = new Switch(context);
+        Switch mobileOnlySwitch = new Switch(context);
+        Switch autoNoHdrSwitch = new Switch(context);
+
+        Runnable refreshStatus = () -> {
+            boolean isMobile = Utils.getNetworkType() == Utils.NetworkType.MOBILE;
+            netLine.setText(isMobile ? "📶 Mobile data (metered)" : "📡 Wi-Fi");
+            videoCodecLine.setText("Video: " + RememberVideoQualityPatch.describeCurrentVideoCodecs(VideoInformation.getVideoId()));
+            int effRes = CodecDataSaverPolicy.effectiveQualityCap(
+                    -2, selectedProfile[0], selectedCap[0], isMobile, mobileOnlySwitch.isChecked());
+            int estRes = effRes > 0 ? effRes : 1080;
+            boolean hdrOn = !Settings.DISABLE_HDR_VIDEO.get()
+                    && !(autoNoHdrSwitch.isChecked() && selectedProfile[0].savesHdr()
+                    && (!mobileOnlySwitch.isChecked() || isMobile));
+            int mb = CodecDataSaverPolicy.estimateMbPerHour(estRes, selectedCodec[0].name(), hdrOn);
+            int savedPct = CodecDataSaverPolicy.estimateSavingsPercent(estRes, selectedCodec[0].name(), hdrOn);
+            estimateLine.setText("≈ " + mb + " MB/h  (" + (effRes > 0 ? effRes + "p" : "Auto")
+                    + " · " + selectedCodec[0].name() + (savedPct > 0 ? " · −" + savedPct + "%" : "") + ")");
+        };
+
+        // Codec mode chips
+        body.addView(spacer(context, 10));
+        body.addView(makeSectionLabel(context, str("morphe_codec_panel_mode_title")));
+        LinearLayout codecBox = makeCard(context);
+        VideoCodec[] codecValues = VideoCodec.values();
+        String[] codecLabels = {
+                str("morphe_video_codec_entry_default"),
+                str("morphe_video_codec_entry_smart_save"),
+                str("morphe_video_codec_entry_av1"),
+                "VP9",
+                "AVC (H.264)"
+        };
+        List<TextView> codecChips = new ArrayList<>();
+        for (int i = 0; i < codecValues.length; i++) {
+            final VideoCodec vc = codecValues[i];
+            TextView chip = makePillButton(context, codecLabels[i], vc == selectedCodec[0]);
+            chip.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            chip.setPadding(Dim.dp(10), Dim.dp(8), Dim.dp(10), Dim.dp(8));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, Dim.dp(2), 0, Dim.dp(2));
+            codecChips.add(chip);
+            chip.setOnClickListener(v -> {
+                selectedCodec[0] = vc;
+                for (int j = 0; j < codecValues.length; j++) {
+                    styleModeChip(codecChips.get(j), codecValues[j] == vc);
+                }
+                if (vc == VideoCodec.SMART_SAVE || vc == VideoCodec.AV1) {
+                    forceAv1Switch.setChecked(true);
+                }
+                refreshStatus.run();
+            });
+            codecBox.addView(chip, lp);
+        }
+        body.addView(codecBox);
+
+        // Data Saver Profile chips (encoding / quality cap)
+        body.addView(spacer(context, 10));
+        body.addView(makeSectionLabel(context, str("morphe_codec_panel_profile_title")));
+        HorizontalScrollView profScroll = new HorizontalScrollView(context);
+        profScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout profRow = new LinearLayout(context);
+        profRow.setOrientation(LinearLayout.HORIZONTAL);
+        DataSaverProfile[] profValues = DataSaverProfile.values();
+        String[] profLabels = {
+                str("morphe_saver_profile_max"),
+                str("morphe_saver_profile_balanced"),
+                str("morphe_saver_profile_saver"),
+                str("morphe_saver_profile_ultra")
+        };
+        List<TextView> profChips = new ArrayList<>();
+        for (int i = 0; i < profValues.length; i++) {
+            final DataSaverProfile pr = profValues[i];
+            TextView chip = makeModeChip(context, profLabels[i]);
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+            chip.setPadding(Dim.dp(10), Dim.dp(7), Dim.dp(10), Dim.dp(7));
+            styleModeChip(chip, pr == selectedProfile[0]);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, 0, Dim.dp(5), 0);
+            profChips.add(chip);
+            chip.setOnClickListener(v -> {
+                selectedProfile[0] = pr;
+                selectedCap[0] = 0; // Let profile govern cap unless user overrides below.
+                for (int j = 0; j < profValues.length; j++) {
+                    styleModeChip(profChips.get(j), profValues[j] == pr);
+                }
+                refreshStatus.run();
+            });
+            profRow.addView(chip, lp);
+        }
+        profScroll.addView(profRow);
+        body.addView(profScroll);
+
+        // Explicit Resolution Cap chips
+        body.addView(spacer(context, 10));
+        body.addView(makeSectionLabel(context, str("morphe_codec_panel_res_cap_title")));
+        HorizontalScrollView resScroll = new HorizontalScrollView(context);
+        resScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout resRow = new LinearLayout(context);
+        resRow.setOrientation(LinearLayout.HORIZONTAL);
+        int[] resCaps = {0, 1080, 720, 480, 360, 240, 144};
+        List<TextView> resChips = new ArrayList<>();
+        for (int r : resCaps) {
+            final int capVal = r;
+            TextView chip = makeModeChip(context, r == 0 ? "Auto" : r + "p");
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+            chip.setPadding(Dim.dp(10), Dim.dp(7), Dim.dp(10), Dim.dp(7));
+            styleModeChip(chip, capVal == selectedCap[0]);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, 0, Dim.dp(5), 0);
+            resChips.add(chip);
+            chip.setOnClickListener(v -> {
+                selectedCap[0] = capVal;
+                for (int j = 0; j < resCaps.length; j++) {
+                    styleModeChip(resChips.get(j), resCaps[j] == capVal);
+                }
+                refreshStatus.run();
+            });
+            resRow.addView(chip, lp);
+        }
+        resScroll.addView(resRow);
+        body.addView(resScroll);
+
+        // Toggles card
+        body.addView(spacer(context, 10));
+        LinearLayout toggleCard = makeCard(context);
+        forceAv1Switch.setText(str("morphe_force_av1_codec_title"));
+        forceAv1Switch.setTextColor(TEXT_PRIMARY);
+        forceAv1Switch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        forceAv1Switch.setChecked(Settings.FORCE_AV1_CODEC.get());
+        autoFallbackSwitch.setText(str("morphe_codec_panel_autofallback_title"));
+        autoFallbackSwitch.setTextColor(TEXT_PRIMARY);
+        autoFallbackSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        autoFallbackSwitch.setChecked(!Settings.FORCE_AV1_STRICT.get());
+        autoFallbackSwitch.setPadding(0, Dim.dp(6), 0, 0);
+        mobileOnlySwitch.setText(str("morphe_data_saver_mobile_only_title"));
+        mobileOnlySwitch.setTextColor(TEXT_PRIMARY);
+        mobileOnlySwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        mobileOnlySwitch.setChecked(Settings.DATA_SAVER_MOBILE_ONLY.get());
+        mobileOnlySwitch.setPadding(0, Dim.dp(6), 0, 0);
+        autoNoHdrSwitch.setText(str("morphe_data_saver_auto_no_hdr_title"));
+        autoNoHdrSwitch.setTextColor(TEXT_PRIMARY);
+        autoNoHdrSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        autoNoHdrSwitch.setChecked(Settings.DATA_SAVER_AUTO_NO_HDR.get());
+        autoNoHdrSwitch.setPadding(0, Dim.dp(6), 0, 0);
+
+        mobileOnlySwitch.setOnCheckedChangeListener((b, c) -> refreshStatus.run());
+        autoNoHdrSwitch.setOnCheckedChangeListener((b, c) -> refreshStatus.run());
+
+        toggleCard.addView(forceAv1Switch);
+        toggleCard.addView(autoFallbackSwitch);
+        toggleCard.addView(mobileOnlySwitch);
+        toggleCard.addView(autoNoHdrSwitch);
+        body.addView(toggleCard);
+
+        refreshStatus.run();
+
+        Button applyBtn = new Button(context);
+        applyBtn.setText(str("morphe_codec_panel_apply"));
+        applyBtn.setAllCaps(false);
+        applyBtn.setTextColor(Color.WHITE);
+        applyBtn.setBackground(roundedRect(ACCENT, Dim.dp(10), 0, 0));
+        LinearLayout.LayoutParams abp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        abp.setMargins(0, Dim.dp(10), 0, Dim.dp(4));
+        applyBtn.setOnClickListener(v -> {
+            Settings.VIDEO_CODEC.save(selectedCodec[0]);
+            Settings.DATA_SAVER_PROFILE.save(selectedProfile[0]);
+            Settings.CODEC_BITRATE_CAP_RES.save(selectedCap[0]);
+            Settings.FORCE_AV1_CODEC.save(forceAv1Switch.isChecked());
+            Settings.FORCE_AV1_STRICT.save(!autoFallbackSwitch.isChecked());
+            Settings.DATA_SAVER_MOBILE_ONLY.save(mobileOnlySwitch.isChecked());
+            Settings.DATA_SAVER_AUTO_NO_HDR.save(autoNoHdrSwitch.isChecked());
+            // Mirror cap directly onto YouTube's default quality setting for immediate effect.
+            int effectiveCap = CodecDataSaverPolicy.effectiveQualityCap(
+                    -2, selectedProfile[0], selectedCap[0], true, false);
+            int targetQuality = effectiveCap > 0 ? effectiveCap : -2;
+            Settings.VIDEO_QUALITY_DEFAULT_MOBILE.save(targetQuality);
+            if (!mobileOnlySwitch.isChecked()) {
+                Settings.VIDEO_QUALITY_DEFAULT_WIFI.save(targetQuality);
+            }
+            DisableVideoCodecsPatch.resetCodecCache();
+            refreshBadge.run();
+            refreshStatus.run();
+            Utils.showToastLong(str("morphe_codec_panel_applied_toast"));
+        });
+        body.addView(applyBtn, abp);
         return body;
     }
 

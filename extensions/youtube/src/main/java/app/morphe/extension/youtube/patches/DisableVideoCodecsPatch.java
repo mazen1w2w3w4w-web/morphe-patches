@@ -32,6 +32,7 @@ public class DisableVideoCodecsPatch {
 
     public enum VideoCodec {
         DEFAULT,
+        SMART_SAVE,
         AV1,
         VP9,
         AVC
@@ -83,7 +84,7 @@ public class DisableVideoCodecsPatch {
      * Injection point.
      */
     public static int[] overrideSupportedHdrTypes(Display.HdrCapabilities capabilities) {
-        if (Settings.DISABLE_HDR_VIDEO.get()) {
+        if (shouldDisableHdr()) {
             return EMPTY_ARRAY_INT;
         }
 
@@ -95,6 +96,15 @@ public class DisableVideoCodecsPatch {
         }
 
         return unionHdrTypes(original);
+    }
+
+    /** Returns true if HDR is disabled manually or automatically by a data-saver profile. */
+    public static boolean shouldDisableHdr() {
+        if (Settings.DISABLE_HDR_VIDEO.get()) return true;
+        if (!Settings.DATA_SAVER_AUTO_NO_HDR.get()) return false;
+        boolean saverActive = !Settings.DATA_SAVER_MOBILE_ONLY.get()
+                || app.morphe.extension.shared.Utils.getNetworkType() == app.morphe.extension.shared.Utils.NetworkType.MOBILE;
+        return saverActive && Settings.DATA_SAVER_PROFILE.get().savesHdr();
     }
 
     private static int[] unionHdrTypes(int[] original) {
@@ -148,41 +158,45 @@ public class DisableVideoCodecsPatch {
     }
 
     /**
-     * @return Human-readable AV1 decoder summary for the settings screen.
+     * @return Human-readable AV1/VP9 decoder summary for the settings screen.
      */
     public static String describeAv1Decoders() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             return "Android < 10: SW fallback (dav1d/libgav1 if available)";
         }
-        boolean hasHw = false;
-        boolean hasSw = false;
+        boolean hasHwAv1 = false;
+        boolean hasSwAv1 = false;
+        boolean hasHwVp9 = false;
         String firstSw = "";
         String firstHw = "";
         try {
             for (MediaCodecInfo info : new MediaCodecList(MediaCodecList.ALL_CODECS).getCodecInfos()) {
                 if (info.isEncoder()) continue;
                 boolean supportsAv1 = false;
+                boolean supportsVp9 = false;
                 for (String type : info.getSupportedTypes()) {
-                    if (MIMETYPE_VIDEO_AV1.equalsIgnoreCase(type)) {
-                        supportsAv1 = true;
-                        break;
-                    }
+                    if (MIMETYPE_VIDEO_AV1.equalsIgnoreCase(type)) supportsAv1 = true;
+                    if (MIMETYPE_VIDEO_VP9.equalsIgnoreCase(type)) supportsVp9 = true;
+                }
+                if (supportsVp9 && info.isHardwareAccelerated() && !info.getName().startsWith("c2.goldfish.")) {
+                    hasHwVp9 = true;
                 }
                 if (!supportsAv1) continue;
                 if (info.isHardwareAccelerated() && !info.getName().startsWith("c2.goldfish.")) {
-                    hasHw = true;
+                    hasHwAv1 = true;
                     if (firstHw.isEmpty()) firstHw = info.getName();
                 } else {
-                    hasSw = true;
+                    hasSwAv1 = true;
                     if (firstSw.isEmpty()) firstSw = info.getName();
                 }
             }
         } catch (Exception ex) {
             Logger.printDebug(() -> "describeAv1Decoders failure: " + ex.getMessage());
         }
-        if (hasHw) return "HW AV1: " + firstHw;
-        if (hasSw) return "SW AV1: " + firstSw;
-        return "No system AV1 decoder listed (YouTube built-in SW / force enabled)";
+        String vp9Note = hasHwVp9 ? " · VP9 HW ✓" : " · VP9 SW";
+        if (hasHwAv1) return "HW AV1: " + firstHw + vp9Note;
+        if (hasSwAv1) return "SW AV1: " + firstSw + vp9Note;
+        return "No system AV1 (YT SW / Force)" + vp9Note;
     }
 
     /**
@@ -230,6 +244,11 @@ public class DisableVideoCodecsPatch {
         return false;
     }
 
+    /** Clears cached codec selection after live changes inside the in-player panel. */
+    public static void resetCodecCache() {
+        videoCodec = null;
+    }
+
     private static VideoCodec resolveVideoCodec() {
         VideoCodec codec = Settings.VIDEO_CODEC.get();
         if (codec == VideoCodec.AVC && !isAvcAvailable()) {
@@ -254,7 +273,10 @@ public class DisableVideoCodecsPatch {
      * @return True when AV1 decoding should be forced even if hardware AV1 is unavailable.
      */
     public static boolean forceAv1Support() {
-        return Settings.FORCE_AV1_CODEC.get() || getVideoCodec() == VideoCodec.AV1;
+        VideoCodec codec = getVideoCodec();
+        return Settings.FORCE_AV1_CODEC.get()
+                || codec == VideoCodec.AV1
+                || codec == VideoCodec.SMART_SAVE;
     }
 
     /**
@@ -274,28 +296,12 @@ public class DisableVideoCodecsPatch {
      * {@code 1} = force allow (true), {@code 0} = force block (false), {@code -1} = use YouTube default.
      */
     public static int codecSupportOverride(String mimeType) {
-        if (mimeType == null) return -1;
-        boolean forceAv1 = forceAv1Support();
-        VideoCodec codec = getVideoCodec();
-        if (MIMETYPE_VIDEO_AV1.equalsIgnoreCase(mimeType)) {
-            if (forceAv1) {
-                Logger.printVerbose(() -> "Force-enabling AV1 codec support (SW/HW override)");
-                return 1;
-            }
-            if (codec == VideoCodec.VP9 || codec == VideoCodec.AVC) {
-                return 0;
-            }
-            return -1;
-        }
-        if (forceAv1 && Settings.FORCE_AV1_STRICT.get()
-                && (MIMETYPE_VIDEO_VP9.equalsIgnoreCase(mimeType) || MIMETYPE_VIDEO_AVC.equalsIgnoreCase(mimeType))) {
-            Logger.printVerbose(() -> "Strict AV1 blocking fallback codec: " + mimeType);
-            return 0;
-        }
-        if (codec == VideoCodec.AVC && MIMETYPE_VIDEO_VP9.equalsIgnoreCase(mimeType)) {
-            return 0;
-        }
-        return -1;
+        return CodecDataSaverPolicy.resolveCodecOverride(
+                getVideoCodec(),
+                mimeType,
+                forceAv1Support(),
+                Settings.FORCE_AV1_STRICT.get()
+        );
     }
 
     /**

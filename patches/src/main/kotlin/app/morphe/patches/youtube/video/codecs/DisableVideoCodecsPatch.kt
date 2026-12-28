@@ -29,7 +29,7 @@ private const val EXTENSION_CLASS =
 
 val disableVideoCodecsPatch = patch(
     name = "Disable video codecs",
-    description = "Adds top-level codec settings to force AV1 (even without hardware AV1 decoding), select VP9/AVC/Default codecs, and disable or force HDR.",
+    description = "Adds top-level Codec & Data Saver settings: Smart Save (AV1 -> VP9 -> AVC fallback), Force AV1 (even without hardware decoding), VP9/AVC selector, data-saver resolution profiles, mobile-only saver, and HDR controls.",
 ) {
     dependsOn(
         sharedExtensionPatch,
@@ -47,6 +47,16 @@ val disableVideoCodecsPatch = patch(
                     tag = "app.morphe.extension.youtube.settings.preference.VideoCodecListPreference"
                 ),
                 SwitchPreference("morphe_force_av1_strict", summary = true),
+            ),
+            noTitleUnsortedPreferenceCategory(
+                ListPreference(
+                    key = "morphe_data_saver_profile",
+                    titleKey = "morphe_data_saver_profile_title",
+                    entriesKey = "morphe_data_saver_profile_entries",
+                    entryValuesKey = "morphe_data_saver_profile_entry_values",
+                ),
+                SwitchPreference("morphe_data_saver_mobile_only", summary = true),
+                SwitchPreference("morphe_data_saver_auto_no_hdr", summary = true),
             ),
             noTitleUnsortedPreferenceCategory(
                 SwitchPreference("morphe_disable_hdr_video"),
