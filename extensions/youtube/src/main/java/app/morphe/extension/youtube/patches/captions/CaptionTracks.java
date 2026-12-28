@@ -637,6 +637,26 @@ public final class CaptionTracks {
         observeControls(listener, attached);
     }
 
+    /** Clears cooldown and current-video cache after changing AI provider, key, style, or prompt. */
+    public static void resetCaptionTranslator() {
+        CaptionBlockTranslator.DEFAULT.resetExternalCooldown();
+        SelectionOwner owner;
+        synchronized (CaptionTracks.class) {
+            if (acceptedSource != null && acceptedSource.translation != null) {
+                acceptedSource.translation.clearCache();
+            }
+            invalidateTranslation();
+            owner = installedSelection == null ? null : installedSelection.owner;
+            if (installedSelection != null) {
+                resolveDelivery(installedSelection);
+            }
+        }
+        refreshCaptionSelection(owner);
+        reloadUploaded(owner, null);
+        refreshCaptionAppearance();
+        controlsChanged();
+    }
+
     @Nullable
     static synchronized SelectionOwner selectionForVideo(String id) {
         return isSelectedVideo(id) ? installedSelection.owner : null;

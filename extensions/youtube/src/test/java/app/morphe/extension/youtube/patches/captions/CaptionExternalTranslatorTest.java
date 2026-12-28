@@ -201,4 +201,114 @@ public class CaptionExternalTranslatorTest {
         // External provider enters cooldown after HTTP 401.
         assertFalse(ext.isEnabledAndReady());
     }
+
+    @Test
+    public void myMemoryWorksWithoutKeyAndSupportsOptionalEmailAndEntities() throws Exception {
+        Harness h = new Harness();
+        h.replies.add(new StubReply(200, "{\"responseStatus\":200,\"responseData\":{\"translatedText\":\"أهلاً &amp; سهلاً\"}}"));
+        CaptionExternalTranslator.Config cfg = new CaptionExternalTranslator.Config(
+                CaptionTranslateProvider.MYMEMORY, "user@example.com", "", "", true);
+        CaptionExternalTranslator ext = new CaptionExternalTranslator(h.factory, h.clock, () -> cfg);
+
+        assertTrue(cfg.isActive());
+        List<String> out = ext.translate(cfg, "en", "ar", List.of("Hello & welcome"),
+                h.nowMs + 8_000L, () -> true, null, null);
+
+        assertEquals(List.of("أهلاً & سهلاً"), out);
+        assertTrue(h.requests.get(0).url.startsWith("https://api.mymemory.translated.net/get?"));
+        assertTrue(h.requests.get(0).url.contains("de=user%40example.com"));
+    }
+
+    @Test
+    public void groqUsesDefaultEndpointAndEgyptianPromptStyle() throws Exception {
+        Harness h = new Harness();
+        String payload = "{\"choices\":[{\"message\":{\"content\":\"[\\\"ازيك يا صاحبي\\\"]\"}}]}";
+        h.replies.add(new StubReply(200, payload));
+        CaptionExternalTranslator.Config cfg = new CaptionExternalTranslator.Config(
+                CaptionTranslateProvider.GROQ, "gsk-fake",
+                CaptionTranslateProvider.GROQ.defaultBaseUrl(),
+                CaptionTranslateProvider.GROQ.defaultModel(),
+                true, CaptionTranslateStyle.EGYPTIAN, "", 35);
+        CaptionExternalTranslator ext = new CaptionExternalTranslator(h.factory, h.clock, () -> cfg);
+
+        List<String> out = ext.translate(cfg, "en", "ar", List.of("How are you, my friend?"),
+                h.nowMs + 8_000L, () -> true, null, null);
+
+        assertEquals(List.of("ازيك يا صاحبي"), out);
+        assertEquals("https://api.groq.com/openai/v1/chat/completions", h.requests.get(0).url);
+        assertEquals("Bearer gsk-fake", h.requests.get(0).headers.get("Authorization"));
+        assertTrue(h.requests.get(0).body.contains("Egyptian Arabic"));
+        assertTrue(h.requests.get(0).body.contains("0.35"));
+    }
+
+    @Test
+    public void openRouterSendsRefererAndTitleHeaders() throws Exception {
+        Harness h = new Harness();
+        String payload = "{\"choices\":[{\"message\":{\"content\":\"[\\\"تمام\\\"]\"}}]}";
+        h.replies.add(new StubReply(200, payload));
+        CaptionExternalTranslator.Config cfg = new CaptionExternalTranslator.Config(
+                CaptionTranslateProvider.OPENROUTER, "sk-or-fake",
+                CaptionTranslateProvider.OPENROUTER.defaultBaseUrl(),
+                "meta-llama/llama-3.3-70b-instruct:free",
+                true, CaptionTranslateStyle.LITERAL, "", 0);
+        CaptionExternalTranslator ext = new CaptionExternalTranslator(h.factory, h.clock, () -> cfg);
+
+        List<String> out = ext.translate(cfg, "en", "ar", List.of("Okay"),
+                h.nowMs + 8_000L, () -> true, null, null);
+
+        assertEquals(List.of("تمام"), out);
+        assertEquals("https://openrouter.ai/api/v1/chat/completions", h.requests.get(0).url);
+        assertEquals("Morphe Dual Captions", h.requests.get(0).headers.get("X-Title"));
+        assertEquals("https://github.com/mazen1w2w3w4w-web/morphe-patches",
+                h.requests.get(0).headers.get("HTTP-Referer"));
+        assertTrue(h.requests.get(0).body.contains("literally"));
+    }
+
+    @Test
+    public void claudeUsesAnthropicHeadersAndCustomPrompt() throws Exception {
+        Harness h = new Harness();
+        String payload = "{\"content\":[{\"type\":\"text\",\"text\":\"[\\\"ترجمة مخصصة\\\"]\"}]}";
+        h.replies.add(new StubReply(200, payload));
+        CaptionExternalTranslator.Config cfg = new CaptionExternalTranslator.Config(
+                CaptionTranslateProvider.CLAUDE, "sk-ant-fake",
+                CaptionTranslateProvider.CLAUDE.defaultBaseUrl(),
+                CaptionTranslateProvider.CLAUDE.defaultModel(),
+                true, CaptionTranslateStyle.CUSTOM, "Keep sentences super short", 20);
+        CaptionExternalTranslator ext = new CaptionExternalTranslator(h.factory, h.clock, () -> cfg);
+
+        List<String> out = ext.translate(cfg, "en", "ar", List.of("Custom translation"),
+                h.nowMs + 8_000L, () -> true, null, null);
+
+        assertEquals(List.of("ترجمة مخصصة"), out);
+        assertEquals("https://api.anthropic.com/v1/messages", h.requests.get(0).url);
+        assertEquals("sk-ant-fake", h.requests.get(0).headers.get("x-api-key"));
+        assertEquals("2023-06-01", h.requests.get(0).headers.get("anthropic-version"));
+        assertTrue(h.requests.get(0).body.contains("Keep sentences super short"));
+        assertTrue(h.requests.get(0).body.contains("0.2"));
+    }
+
+    @Test
+    public void deepSeekAndProviderDefaultsAreConfigured() throws Exception {
+        Harness h = new Harness();
+        String payload = "{\"choices\":[{\"message\":{\"content\":\"[\\\"اختبار\\\"]\"}}]}";
+        h.replies.add(new StubReply(200, payload));
+        CaptionExternalTranslator.Config cfg = new CaptionExternalTranslator.Config(
+                CaptionTranslateProvider.DEEPSEEK, "sk-ds-fake",
+                CaptionTranslateProvider.DEEPSEEK.defaultBaseUrl(),
+                CaptionTranslateProvider.DEEPSEEK.defaultModel(),
+                false, CaptionTranslateStyle.TECHNICAL, "", 10);
+        CaptionExternalTranslator ext = new CaptionExternalTranslator(h.factory, h.clock, () -> cfg);
+
+        List<String> out = ext.translate(cfg, "en", "ar", List.of("Test"),
+                h.nowMs + 8_000L, () -> true, null, null);
+
+        assertEquals(List.of("اختبار"), out);
+        assertEquals("https://api.deepseek.com/v1/chat/completions", h.requests.get(0).url);
+        assertEquals(11, CaptionTranslateProvider.values().length);
+        assertEquals(6, CaptionTranslateStyle.values().length);
+        assertTrue(CaptionTranslateProvider.GOOGLE_EDGE.isFreeWithoutKey());
+        assertTrue(CaptionTranslateProvider.MYMEMORY.isFreeWithoutKey());
+        assertTrue(CaptionTranslateProvider.LIBRETRANSLATE.isFreeWithoutKey());
+        assertTrue(CaptionTranslateProvider.CLAUDE.requiresApiKey());
+    }
 }

@@ -29,13 +29,12 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
-
-import androidx.annotation.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -48,21 +47,25 @@ import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.requests.Requester;
 import app.morphe.extension.shared.ui.Dim;
+import app.morphe.extension.youtube.patches.VideoInformation;
 import app.morphe.extension.youtube.patches.captions.CaptionAppearanceStyle.Field;
 import app.morphe.extension.youtube.settings.Settings;
 import app.morphe.extension.youtube.settings.preference.captions.CaptionAppearanceEditor;
 
 /**
- * In-player floating control panel inspired by Language Reactor.
- * Provides instant mode switching (Dual / Primary / Secondary / Off), language selection
- * (default Arabic primary + English secondary), live opacity/position/width/size/gap sliders,
- * and an inline Translation API configuration + live test dialog.
+ * Rich 3-tab floating control panel inspired by Language Reactor:
+ * <ol>
+ *     <li>Control: display mode (Dual/Primary/Secondary/Off), languages + swap, playback speed, replay skip, quick position</li>
+ *     <li>Style: 4 instant presets, primary/secondary/background colors, live opacity/position/width/size/gap sliders, reset &amp; full editor</li>
+ *     <li>AI &amp; API: 11 providers (free Google/Edge, MyMemory, LibreTranslate, DeepL, Gemini, OpenAI, Groq, OpenRouter, DeepSeek, Claude, Custom),
+ *     suggested model chips, key show/hide/paste/clear, 6 prompt styles (incl. Egyptian &amp; literal), custom prompt, temperature, fallback &amp; live test</li>
+ * </ol>
  */
 @SuppressWarnings("deprecation")
 public final class DualCaptionsPanel {
-    private static final int SURFACE_BG = 0xE614161B;
-    private static final int CARD_BG = 0xFF1F232B;
-    private static final int CHIP_BG = 0xFF2B313C;
+    private static final int SURFACE_BG = 0xEC12151C;
+    private static final int CARD_BG = 0xFF1D222B;
+    private static final int CHIP_BG = 0xFF28303C;
     private static final int ACCENT = 0xFF3EA6FF;
     private static final int ACCENT_DARK = 0xFF0E2A45;
     private static final int TEXT_PRIMARY = 0xFFF5F7FA;
@@ -74,6 +77,12 @@ public final class DualCaptionsPanel {
     private static final String[] PINNED_LANGUAGES = {
             "ar", "en", "fr", "de", "es", "tr", "ja", "ko", "zh-Hans", "ru", "it", "pt", "hi", "ur", "fa"
     };
+    private static final float[] SPEED_PRESETS = {0.75f, 0.9f, 1.0f, 1.25f, 1.5f};
+
+    // Matches CaptionAppearanceStyle.COLORS order: white, black, yellow, cyan, green, red, blue.
+    private static final int[] SWATCH_COLORS = {
+            0xFFFFFFFF, 0xFF000000, 0xFFFFFF00, 0xFF00FFFF, 0xFF00FF00, 0xFFFF0000, 0xFF0000FF
+    };
 
     private enum DisplayMode {
         DUAL, PRIMARY_ONLY, SECONDARY_ONLY, OFF
@@ -82,19 +91,28 @@ public final class DualCaptionsPanel {
     private DualCaptionsPanel() {}
 
     public static void show(Context context) {
+        showTab(context, 0);
+    }
+
+    /** Opens directly on the AI &amp; API configuration tab (also callable from Settings). */
+    public static void showApiSettings(Context context) {
+        showTab(context, 2);
+    }
+
+    private static void showTab(Context context, int initialTab) {
         try {
             Dialog dialog = new Dialog(context);
             dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
             dialog.setCanceledOnTouchOutside(true);
 
-            LinearLayout root = buildPanelView(dialog, context);
+            LinearLayout root = buildPanelView(dialog, context, initialTab);
             dialog.setContentView(root);
 
             Window window = dialog.getWindow();
             if (window != null) {
                 window.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
                 WindowManager.LayoutParams lp = window.getAttributes();
-                lp.width = Math.min(context.getResources().getDisplayMetrics().widthPixels - Dim.dp(24), Dim.dp(440));
+                lp.width = Math.min(context.getResources().getDisplayMetrics().widthPixels - Dim.dp(20), Dim.dp(460));
                 lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
                 lp.gravity = Gravity.CENTER;
                 lp.dimAmount = 0.35f;
@@ -106,31 +124,32 @@ public final class DualCaptionsPanel {
         }
     }
 
-    /** Opens only the Translation API configuration dialog (also callable from Settings). */
-    public static void showApiSettings(Context context) {
-        try {
-            showApiDialog(context, () -> {});
-        } catch (Exception ex) {
-            Logger.printException(() -> "DualCaptionsPanel.showApiSettings failure", ex);
-        }
-    }
-
-    private static LinearLayout buildPanelView(Dialog dialog, Context context) {
+    private static LinearLayout buildPanelView(Dialog dialog, Context context, int initialTab) {
         LinearLayout outer = new LinearLayout(context);
         outer.setOrientation(LinearLayout.VERTICAL);
         outer.setBackground(roundedRect(SURFACE_BG, Dim.dp(18), 0x33FFFFFF, Dim.dp(1)));
-        outer.setPadding(Dim.dp(16), Dim.dp(14), Dim.dp(16), Dim.dp(14));
+        outer.setPadding(Dim.dp(14), Dim.dp(12), Dim.dp(14), Dim.dp(12));
 
         // Header
         LinearLayout header = new LinearLayout(context);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout titleBox = new LinearLayout(context);
+        titleBox.setOrientation(LinearLayout.VERTICAL);
         TextView title = new TextView(context);
         title.setText(str("morphe_dual_captions_panel_title"));
         title.setTextColor(TEXT_PRIMARY);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         title.setTypeface(Typeface.DEFAULT_BOLD);
-        header.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView badge = makeHint(context,
+                providerShortName(Settings.CAPTION_TRANSLATE_PROVIDER.get()) + " · "
+                        + effectivePrimaryLanguage().toUpperCase(Locale.ROOT) + " / "
+                        + effectiveSecondaryLanguage().toUpperCase(Locale.ROOT),
+                ACCENT);
+        badge.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        titleBox.addView(title);
+        titleBox.addView(badge);
+        header.addView(titleBox, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView close = makePillButton(context, "✕", false);
         close.setPadding(Dim.dp(12), Dim.dp(6), Dim.dp(12), Dim.dp(6));
@@ -142,6 +161,7 @@ public final class DualCaptionsPanel {
             outer.addView(makeHint(context, str("morphe_dual_captions_android_version_hint"), ERROR_COLOR));
         } else if (!StableCaptionBlocks.isEnabled()) {
             TextView warn = makeHint(context, str("morphe_dual_captions_restart_hint"), 0xFFFFCA58);
+            warn.setPadding(Dim.dp(4), Dim.dp(6), Dim.dp(4), Dim.dp(2));
             warn.setOnClickListener(v -> {
                 Settings.STABLE_CAPTION_BLOCKS.save(true);
                 Settings.DUAL_CAPTIONS_ENABLED.save(true);
@@ -150,13 +170,102 @@ public final class DualCaptionsPanel {
             outer.addView(warn);
         }
 
+        // 3 Tabs
+        LinearLayout tabRow = new LinearLayout(context);
+        tabRow.setOrientation(LinearLayout.HORIZONTAL);
+        tabRow.setWeightSum(3f);
+        tabRow.setPadding(0, Dim.dp(10), 0, Dim.dp(8));
+        TextView tabControl = makeModeChip(context, str("morphe_dual_captions_tab_control"));
+        TextView tabStyle = makeModeChip(context, str("morphe_dual_captions_tab_style"));
+        TextView tabApi = makeModeChip(context, str("morphe_dual_captions_tab_api"));
+        addWeighted(tabRow, tabControl, 0, Dim.dp(3));
+        addWeighted(tabRow, tabStyle, Dim.dp(3), Dim.dp(3));
+        addWeighted(tabRow, tabApi, Dim.dp(3), 0);
+        outer.addView(tabRow);
+
         ScrollView scroll = new ScrollView(context);
         scroll.setVerticalScrollBarEnabled(false);
+        LinearLayout contentHost = new LinearLayout(context);
+        contentHost.setOrientation(LinearLayout.VERTICAL);
+
+        Runnable refreshBadge = () -> badge.setText(
+                providerShortName(Settings.CAPTION_TRANSLATE_PROVIDER.get()) + " · "
+                        + effectivePrimaryLanguage().toUpperCase(Locale.ROOT) + " / "
+                        + effectiveSecondaryLanguage().toUpperCase(Locale.ROOT));
+
+        LinearLayout[] styleTabHolder = new LinearLayout[1];
+        LinearLayout controlTab = buildControlTab(context, refreshBadge);
+        LinearLayout apiTab = buildApiTab(context, dialog, refreshBadge);
+        styleTabHolder[0] = buildStyleTab(context, () -> {
+            // Rebuild style tab cleanly after preset or reset so all sliders reflect saved values.
+            int idx = contentHost.indexOfChild(styleTabHolder[0]);
+            if (idx >= 0) {
+                LinearLayout rebuilt = buildStyleTab(context, () -> showTabRebuild(dialog, context, 1));
+                contentHost.removeViewAt(idx);
+                contentHost.addView(rebuilt, idx);
+                styleTabHolder[0] = rebuilt;
+            }
+        });
+
+        contentHost.addView(controlTab);
+        contentHost.addView(styleTabHolder[0]);
+        contentHost.addView(apiTab);
+
+        int maxHeight = Math.round(context.getResources().getDisplayMetrics().heightPixels * 0.66f);
+        scroll.addView(contentHost);
+        outer.addView(scroll, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, Math.min(maxHeight, Dim.dp(480))));
+
+        Runnable[] selectTab = new Runnable[3];
+        selectTab[0] = () -> {
+            styleModeChip(tabControl, true);
+            styleModeChip(tabStyle, false);
+            styleModeChip(tabApi, false);
+            controlTab.setVisibility(View.VISIBLE);
+            styleTabHolder[0].setVisibility(View.GONE);
+            apiTab.setVisibility(View.GONE);
+            scroll.scrollTo(0, 0);
+        };
+        selectTab[1] = () -> {
+            styleModeChip(tabControl, false);
+            styleModeChip(tabStyle, true);
+            styleModeChip(tabApi, false);
+            controlTab.setVisibility(View.GONE);
+            styleTabHolder[0].setVisibility(View.VISIBLE);
+            apiTab.setVisibility(View.GONE);
+            scroll.scrollTo(0, 0);
+        };
+        selectTab[2] = () -> {
+            styleModeChip(tabControl, false);
+            styleModeChip(tabStyle, false);
+            styleModeChip(tabApi, true);
+            controlTab.setVisibility(View.GONE);
+            styleTabHolder[0].setVisibility(View.GONE);
+            apiTab.setVisibility(View.VISIBLE);
+            scroll.scrollTo(0, 0);
+        };
+        tabControl.setOnClickListener(v -> selectTab[0].run());
+        tabStyle.setOnClickListener(v -> selectTab[1].run());
+        tabApi.setOnClickListener(v -> selectTab[2].run());
+
+        int clamped = Math.max(0, Math.min(2, initialTab));
+        selectTab[clamped].run();
+        return outer;
+    }
+
+    private static void showTabRebuild(Dialog oldDialog, Context context, int tab) {
+        oldDialog.dismiss();
+        showTab(context, tab);
+    }
+
+    // -------------------------------------------------------------------------
+    // Tab 1: Quick Controls (Modes, Languages, Study Speed, Replay, Quick Pos)
+    // -------------------------------------------------------------------------
+    private static LinearLayout buildControlTab(Context context, Runnable refreshBadge) {
         LinearLayout body = new LinearLayout(context);
         body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(0, Dim.dp(10), 0, Dim.dp(4));
 
-        // Display mode selector
+        // Mode chips
         body.addView(makeSectionLabel(context, str("morphe_dual_captions_mode_title")));
         LinearLayout modeRow = new LinearLayout(context);
         modeRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -165,10 +274,10 @@ public final class DualCaptionsPanel {
         TextView btnPrimary = makeModeChip(context, str("morphe_dual_captions_mode_primary"));
         TextView btnSecondary = makeModeChip(context, str("morphe_dual_captions_mode_secondary"));
         TextView btnOff = makeModeChip(context, str("morphe_dual_captions_mode_off"));
-        addWeighted(modeRow, btnDual, 0, Dim.dp(4));
+        addWeighted(modeRow, btnDual, 0, Dim.dp(3));
         addWeighted(modeRow, btnPrimary, Dim.dp(2), Dim.dp(2));
         addWeighted(modeRow, btnSecondary, Dim.dp(2), Dim.dp(2));
-        addWeighted(modeRow, btnOff, Dim.dp(4), 0);
+        addWeighted(modeRow, btnOff, Dim.dp(3), 0);
         body.addView(modeRow);
 
         Runnable refreshModes = () -> {
@@ -179,22 +288,19 @@ public final class DualCaptionsPanel {
             styleModeChip(btnOff, active == DisplayMode.OFF);
         };
 
-        // Language selectors card
+        // Languages card
         body.addView(spacer(context, 10));
         body.addView(makeSectionLabel(context, str("morphe_dual_captions_languages_title")));
         LinearLayout langCard = makeCard(context);
         LinearLayout langRow = new LinearLayout(context);
         langRow.setOrientation(LinearLayout.HORIZONTAL);
         langRow.setGravity(Gravity.CENTER_VERTICAL);
-
         TextView primaryBtn = makeLangButton(context);
         TextView swapBtn = makePillButton(context, "⇄", false);
         swapBtn.setPadding(Dim.dp(12), Dim.dp(10), Dim.dp(12), Dim.dp(10));
         TextView secondaryBtn = makeLangButton(context);
-
         addWeighted(langRow, primaryBtn, 0, Dim.dp(6));
-        langRow.addView(swapBtn, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        langRow.addView(swapBtn);
         addWeighted(langRow, secondaryBtn, Dim.dp(6), 0);
         langCard.addView(langRow);
 
@@ -209,183 +315,691 @@ public final class DualCaptionsPanel {
             String secondary = effectiveSecondaryLanguage();
             primaryBtn.setText(str("morphe_dual_captions_primary_short") + "\n" + displayLanguageName(primary));
             secondaryBtn.setText(str("morphe_dual_captions_secondary_short") + "\n" + displayLanguageName(secondary));
-            boolean below = Settings.BILINGUAL_PRIMARY_BELOW.get();
-            orderLabel.setText(str(below
+            orderLabel.setText(str(Settings.BILINGUAL_PRIMARY_BELOW.get()
                     ? "morphe_caption_appearance_primary_below"
                     : "morphe_caption_appearance_primary_above"));
             refreshModes.run();
+            refreshBadge.run();
         };
 
-        btnDual.setOnClickListener(v -> {
-            applyMode(DisplayMode.DUAL);
-            refreshLanguages.run();
-        });
-        btnPrimary.setOnClickListener(v -> {
-            applyMode(DisplayMode.PRIMARY_ONLY);
-            refreshLanguages.run();
-        });
-        btnSecondary.setOnClickListener(v -> {
-            applyMode(DisplayMode.SECONDARY_ONLY);
-            refreshLanguages.run();
-        });
-        btnOff.setOnClickListener(v -> {
-            applyMode(DisplayMode.OFF);
-            refreshLanguages.run();
-        });
+        btnDual.setOnClickListener(v -> { applyMode(DisplayMode.DUAL); refreshLanguages.run(); });
+        btnPrimary.setOnClickListener(v -> { applyMode(DisplayMode.PRIMARY_ONLY); refreshLanguages.run(); });
+        btnSecondary.setOnClickListener(v -> { applyMode(DisplayMode.SECONDARY_ONLY); refreshLanguages.run(); });
+        btnOff.setOnClickListener(v -> { applyMode(DisplayMode.OFF); refreshLanguages.run(); });
 
         primaryBtn.setOnClickListener(v -> showLanguagePicker(context, true, effectivePrimaryLanguage(), code -> {
             Settings.DUAL_CAPTIONS_SAVED_PRIMARY.save("");
-            String secondary = effectiveSecondaryLanguage();
-            CaptionTracks.applyLanguagesAndMode(code, secondary, Settings.DUAL_CAPTIONS_ENABLED.get());
+            CaptionTracks.applyLanguagesAndMode(code, effectiveSecondaryLanguage(), Settings.DUAL_CAPTIONS_ENABLED.get());
             refreshLanguages.run();
         }));
         secondaryBtn.setOnClickListener(v -> showLanguagePicker(context, false, effectiveSecondaryLanguage(), code -> {
-            String primary = effectivePrimaryLanguage();
-            CaptionTracks.applyLanguagesAndMode(primary, code,
+            CaptionTracks.applyLanguagesAndMode(effectivePrimaryLanguage(), code,
                     !"off".equalsIgnoreCase(code) && Settings.DUAL_CAPTIONS_ENABLED.get());
             refreshLanguages.run();
         }));
         swapBtn.setOnClickListener(v -> {
-            boolean next = !Settings.BILINGUAL_PRIMARY_BELOW.get();
-            Settings.BILINGUAL_PRIMARY_BELOW.save(next);
+            Settings.BILINGUAL_PRIMARY_BELOW.save(!Settings.BILINGUAL_PRIMARY_BELOW.get());
             Settings.BILINGUAL_CAPTION_INDEPENDENT.save(true);
             CaptionTracks.refreshCaptionAppearance();
             refreshLanguages.run();
         });
-
         refreshLanguages.run();
 
-        // Appearance sliders card (opacity, position/center, width, text size, gap)
+        // Learning Tools: Playback Speed & Quick Replay
         body.addView(spacer(context, 10));
-        body.addView(makeSectionLabel(context, str("morphe_dual_captions_appearance_title")));
-        LinearLayout styleCard = makeCard(context);
+        body.addView(makeSectionLabel(context, str("morphe_dual_captions_study_tools_title")));
+        LinearLayout toolsCard = makeCard(context);
 
-        // Background / line opacity (0..100%)
-        int currentBgOpacity = readOpacityPercent(Field.LINE_OPACITY, 70);
-        styleCard.addView(makeSliderRow(context, str("morphe_dual_captions_bg_opacity"),
-                0, 100, 10, currentBgOpacity, value -> value + "%", value -> {
-                    saveStyleField(Field.LINE_OPACITY, Math.round(value / 10f));
+        LinearLayout speedRow = new LinearLayout(context);
+        speedRow.setOrientation(LinearLayout.HORIZONTAL);
+        speedRow.setWeightSum(SPEED_PRESETS.length);
+        float currentSpeed = VideoInformation.getPlaybackSpeed();
+        List<TextView> speedChips = new ArrayList<>();
+        for (float spd : SPEED_PRESETS) {
+            String label = spd == 1.0f ? "1x" : spd + "x";
+            TextView chip = makeModeChip(context, label);
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+            styleModeChip(chip, Math.abs(currentSpeed - spd) < 0.03f);
+            speedChips.add(chip);
+            chip.setOnClickListener(v -> {
+                VideoInformation.changePlaybackSpeed(spd);
+                for (int i = 0; i < SPEED_PRESETS.length; i++) {
+                    styleModeChip(speedChips.get(i), SPEED_PRESETS[i] == spd);
+                }
+            });
+            addWeighted(speedRow, chip, Dim.dp(2), Dim.dp(2));
+        }
+        toolsCard.addView(speedRow);
+
+        LinearLayout skipRow = new LinearLayout(context);
+        skipRow.setOrientation(LinearLayout.HORIZONTAL);
+        skipRow.setWeightSum(3f);
+        skipRow.setPadding(0, Dim.dp(8), 0, 0);
+        TextView back10 = makePillButton(context, "↶ 10s", false);
+        TextView back5 = makePillButton(context, "↶ 5s", false);
+        TextView fwd5 = makePillButton(context, "5s ↷", false);
+        for (TextView b : new TextView[]{back10, back5, fwd5}) {
+            b.setGravity(Gravity.CENTER);
+            b.setPadding(Dim.dp(6), Dim.dp(8), Dim.dp(6), Dim.dp(8));
+        }
+        back10.setOnClickListener(v -> VideoInformation.seekToRelative(-10_000L));
+        back5.setOnClickListener(v -> VideoInformation.seekToRelative(-5_000L));
+        fwd5.setOnClickListener(v -> VideoInformation.seekToRelative(5_000L));
+        addWeighted(skipRow, back10, 0, Dim.dp(3));
+        addWeighted(skipRow, back5, Dim.dp(3), Dim.dp(3));
+        addWeighted(skipRow, fwd5, Dim.dp(3), 0);
+        toolsCard.addView(skipRow);
+        body.addView(toolsCard);
+
+        // Quick Position Presets
+        body.addView(spacer(context, 10));
+        body.addView(makeSectionLabel(context, str("morphe_dual_captions_position")));
+        LinearLayout quickPosRow = new LinearLayout(context);
+        quickPosRow.setOrientation(LinearLayout.HORIZONTAL);
+        quickPosRow.setWeightSum(5f);
+        int curPos = Settings.BILINGUAL_CAPTION_POSITION.get();
+        int[] presetVals = {0, 15, 50, 90, -1};
+        String[] presetLabels = {
+                str("morphe_dual_captions_pos_bottom"),
+                str("morphe_dual_captions_pos_above_bar"),
+                str("morphe_dual_captions_pos_center"),
+                str("morphe_dual_captions_pos_top"),
+                str("morphe_caption_position_automatic")
+        };
+        List<TextView> posChips = new ArrayList<>();
+        for (int i = 0; i < presetVals.length; i++) {
+            final int val = presetVals[i];
+            TextView chip = makeModeChip(context, presetLabels[i]);
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+            chip.setPadding(Dim.dp(2), Dim.dp(8), Dim.dp(2), Dim.dp(8));
+            styleModeChip(chip, curPos == val);
+            posChips.add(chip);
+            chip.setOnClickListener(v -> {
+                Settings.BILINGUAL_CAPTION_POSITION.save(val);
+                Settings.CAPTION_POSITION.save(val);
+                CaptionTracks.refreshCaptionAppearance();
+                for (int j = 0; j < presetVals.length; j++) {
+                    styleModeChip(posChips.get(j), presetVals[j] == val);
+                }
+            });
+            addWeighted(quickPosRow, chip, Dim.dp(1), Dim.dp(1));
+        }
+        body.addView(quickPosRow);
+        return body;
+    }
+
+    // -------------------------------------------------------------------------
+    // Tab 2: Appearance Presets, Colors & Live Sliders
+    // -------------------------------------------------------------------------
+    private static LinearLayout buildStyleTab(Context context, Runnable rebuildStyle) {
+        LinearLayout body = new LinearLayout(context);
+        body.setOrientation(LinearLayout.VERTICAL);
+
+        // 4 Instant Presets
+        body.addView(makeSectionLabel(context, str("morphe_dual_captions_presets_title")));
+        LinearLayout presetGrid = new LinearLayout(context);
+        presetGrid.setOrientation(LinearLayout.HORIZONTAL);
+        presetGrid.setWeightSum(4f);
+        TextView pClassic = makeModeChip(context, str("morphe_dual_captions_preset_classic"));
+        TextView pStudy = makeModeChip(context, str("morphe_dual_captions_preset_study"));
+        TextView pCinema = makeModeChip(context, str("morphe_dual_captions_preset_cinema"));
+        TextView pSoft = makeModeChip(context, str("morphe_dual_captions_preset_soft"));
+        for (TextView tv : new TextView[]{pClassic, pStudy, pCinema, pSoft}) {
+            tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        }
+        pClassic.setOnClickListener(v -> { applyStylePreset(0); rebuildStyle.run(); });
+        pStudy.setOnClickListener(v -> { applyStylePreset(1); rebuildStyle.run(); });
+        pCinema.setOnClickListener(v -> { applyStylePreset(2); rebuildStyle.run(); });
+        pSoft.setOnClickListener(v -> { applyStylePreset(3); rebuildStyle.run(); });
+        addWeighted(presetGrid, pClassic, 0, Dim.dp(2));
+        addWeighted(presetGrid, pStudy, Dim.dp(2), Dim.dp(2));
+        addWeighted(presetGrid, pCinema, Dim.dp(2), Dim.dp(2));
+        addWeighted(presetGrid, pSoft, Dim.dp(2), 0);
+        body.addView(presetGrid);
+
+        // Color swatches card
+        body.addView(spacer(context, 10));
+        LinearLayout colorCard = makeCard(context);
+        colorCard.addView(makeColorRow(context, str("morphe_dual_captions_primary_color"),
+                readStyleField(Settings.BILINGUAL_CAPTION_STYLE.get(), Field.TEXT_COLOR, 0),
+                idx -> {
+                    savePrimaryStyleField(Field.TEXT_COLOR, idx);
+                    CaptionTracks.refreshCaptionAppearance();
+                }));
+        colorCard.addView(makeColorRow(context, str("morphe_dual_captions_secondary_color"),
+                readStyleField(Settings.BILINGUAL_SECONDARY_CAPTION_STYLE.get(), Field.TEXT_COLOR, 2),
+                idx -> {
+                    Settings.BILINGUAL_CAPTION_INDEPENDENT.save(true);
+                    CaptionAppearanceStyle sec = CaptionAppearanceStyle.decode(Settings.BILINGUAL_SECONDARY_CAPTION_STYLE.get());
+                    Settings.BILINGUAL_SECONDARY_CAPTION_STYLE.save(sec.with(Field.TEXT_COLOR, idx).encode());
+                    CaptionTracks.refreshCaptionAppearance();
+                }));
+        colorCard.addView(makeColorRow(context, str("morphe_dual_captions_bg_color"),
+                readStyleField(Settings.BILINGUAL_CAPTION_STYLE.get(), Field.LINE_COLOR, 1),
+                idx -> {
+                    saveSharedStyleField(Field.LINE_COLOR, idx);
+                    CaptionTracks.refreshCaptionAppearance();
+                }));
+        body.addView(colorCard);
+
+        // Sliders card
+        body.addView(spacer(context, 10));
+        LinearLayout sliderCard = makeCard(context);
+
+        sliderCard.addView(makeSliderRow(context, str("morphe_dual_captions_bg_opacity"),
+                0, 100, 10, readOpacityPercent(Field.LINE_OPACITY, 70), v -> v + "%", v -> {
+                    saveSharedStyleField(Field.LINE_OPACITY, Math.round(v / 10f));
+                    CaptionTracks.refreshCaptionAppearance();
+                }));
+        sliderCard.addView(makeSliderRow(context, str("morphe_dual_captions_text_opacity"),
+                10, 100, 10, readOpacityPercent(Field.TEXT_OPACITY, 100), v -> v + "%", v -> {
+                    saveSharedStyleField(Field.TEXT_OPACITY, Math.round(v / 10f));
                     CaptionTracks.refreshCaptionAppearance();
                 }));
 
-        // Text opacity (0..100%)
-        int currentTextOpacity = readOpacityPercent(Field.TEXT_OPACITY, 100);
-        styleCard.addView(makeSliderRow(context, str("morphe_dual_captions_text_opacity"),
-                10, 100, 10, currentTextOpacity, value -> value + "%", value -> {
-                    saveStyleField(Field.TEXT_OPACITY, Math.round(value / 10f));
-                    CaptionTracks.refreshCaptionAppearance();
-                }));
-
-        // Vertical position / center (-1 auto, 0..100%)
         int currentPos = Settings.BILINGUAL_CAPTION_POSITION.get();
-        TextView[] posValueRef = new TextView[1];
-        SeekBar[] posSeekRef = new SeekBar[1];
-        LinearLayout posSlider = makePositionSlider(context, currentPos, posValueRef, posSeekRef);
-        styleCard.addView(posSlider);
+        TextView[] posVal = new TextView[1];
+        SeekBar[] posBar = new SeekBar[1];
+        sliderCard.addView(makePositionSlider(context, currentPos, posVal, posBar));
 
-        // Position presets: Bottom / Center / Top / Auto
-        LinearLayout presetRow = new LinearLayout(context);
-        presetRow.setOrientation(LinearLayout.HORIZONTAL);
-        presetRow.setWeightSum(4f);
-        presetRow.setPadding(0, Dim.dp(2), 0, Dim.dp(8));
-        addPresetButton(context, presetRow, str("morphe_dual_captions_pos_bottom"), 0, posSeekRef[0], posValueRef[0]);
-        addPresetButton(context, presetRow, str("morphe_dual_captions_pos_center"), 50, posSeekRef[0], posValueRef[0]);
-        addPresetButton(context, presetRow, str("morphe_dual_captions_pos_top"), 90, posSeekRef[0], posValueRef[0]);
-        addPresetButton(context, presetRow, str("morphe_caption_position_automatic"), -1, posSeekRef[0], posValueRef[0]);
-        styleCard.addView(presetRow);
+        // Box width + Auto toggle
+        Switch autoWidth = new Switch(context);
+        autoWidth.setText(str("morphe_caption_appearance_automatic_width"));
+        autoWidth.setTextColor(TEXT_PRIMARY);
+        autoWidth.setChecked(Settings.BILINGUAL_CAPTION_WIDTH_MODE.get() == -1);
+        autoWidth.setOnCheckedChangeListener((btn, checked) -> {
+            Settings.BILINGUAL_CAPTION_WIDTH_MODE.save(checked ? -1 : 0);
+            Settings.CAPTION_WIDTH_MODE.save(checked ? -1 : 0);
+            CaptionTracks.refreshCaptionAppearance();
+        });
+        sliderCard.addView(autoWidth);
 
-        // Width (50..100%)
         int currentWidth = Math.max(50, Math.min(100, Settings.BILINGUAL_CAPTION_WIDTH.get()));
-        styleCard.addView(makeSliderRow(context, str("morphe_dual_captions_width"),
-                50, 100, 5, currentWidth, value -> value + "%", value -> {
+        sliderCard.addView(makeSliderRow(context, str("morphe_dual_captions_width"),
+                50, 100, 5, currentWidth, v -> v + "%", v -> {
                     Settings.BILINGUAL_CAPTION_WIDTH_MODE.save(0);
-                    Settings.BILINGUAL_CAPTION_WIDTH.save(value);
+                    Settings.BILINGUAL_CAPTION_WIDTH.save(v);
                     Settings.CAPTION_WIDTH_MODE.save(0);
-                    Settings.CAPTION_WIDTH.save(value);
+                    Settings.CAPTION_WIDTH.save(v);
+                    autoWidth.setChecked(false);
                     CaptionTracks.refreshCaptionAppearance();
                 }));
 
-        // Primary size (30..150%)
         int primarySize = Math.max(30, Math.min(150, Settings.BILINGUAL_CAPTION_SCALE.get()));
-        styleCard.addView(makeSliderRow(context, str("morphe_dual_captions_primary_size"),
-                30, 150, 5, primarySize, value -> value + "%", value -> {
-                    Settings.BILINGUAL_CAPTION_SCALE.save(value);
-                    Settings.CAPTION_SCALE.save(value);
+        sliderCard.addView(makeSliderRow(context, str("morphe_dual_captions_primary_size"),
+                30, 150, 5, primarySize, v -> v + "%", v -> {
+                    Settings.BILINGUAL_CAPTION_SCALE.save(v);
+                    Settings.CAPTION_SCALE.save(v);
                     CaptionTracks.refreshCaptionAppearance();
                 }));
 
-        // Secondary size (30..150%)
         int rawSecondary = Settings.BILINGUAL_SECONDARY_CAPTION_SCALE.get();
         int secondarySize = rawSecondary < 0 ? primarySize : Math.max(30, Math.min(150, rawSecondary));
-        styleCard.addView(makeSliderRow(context, str("morphe_dual_captions_secondary_size"),
-                30, 150, 5, secondarySize, value -> value + "%", value -> {
+        sliderCard.addView(makeSliderRow(context, str("morphe_dual_captions_secondary_size"),
+                30, 150, 5, secondarySize, v -> v + "%", v -> {
                     Settings.BILINGUAL_CAPTION_INDEPENDENT.save(true);
-                    Settings.BILINGUAL_SECONDARY_CAPTION_SCALE.save(value);
+                    Settings.BILINGUAL_SECONDARY_CAPTION_SCALE.save(v);
                     CaptionTracks.refreshCaptionAppearance();
                 }));
 
-        // Gap between languages (0..32dp)
         int rawGap = Settings.BILINGUAL_CAPTION_GAP.get();
-        int gapVal = rawGap < 0 ? 4 : Math.min(32, rawGap);
-        styleCard.addView(makeSliderRow(context, str("morphe_caption_appearance_gap"),
-                0, 32, 2, gapVal, value -> value + " dp", value -> {
+        sliderCard.addView(makeSliderRow(context, str("morphe_caption_appearance_gap"),
+                0, 32, 2, rawGap < 0 ? 4 : Math.min(32, rawGap), v -> v + " dp", v -> {
                     Settings.BILINGUAL_CAPTION_INDEPENDENT.save(true);
-                    Settings.BILINGUAL_CAPTION_GAP.save(value);
+                    Settings.BILINGUAL_CAPTION_GAP.save(v);
                     CaptionTracks.refreshCaptionAppearance();
                 }));
 
-        body.addView(styleCard);
+        body.addView(sliderCard);
 
-        // Action row: Full Appearance Editor + Translation API Settings
+        // Actions
         body.addView(spacer(context, 10));
         LinearLayout actions = new LinearLayout(context);
         actions.setOrientation(LinearLayout.HORIZONTAL);
         actions.setWeightSum(2f);
-
-        TextView editorBtn = makePillButton(context, str("morphe_dual_captions_full_editor"), false);
+        TextView editorBtn = makePillButton(context, str("morphe_dual_captions_full_editor"), true);
         editorBtn.setGravity(Gravity.CENTER);
-        editorBtn.setPadding(Dim.dp(10), Dim.dp(10), Dim.dp(10), Dim.dp(10));
+        editorBtn.setPadding(Dim.dp(8), Dim.dp(10), Dim.dp(8), Dim.dp(10));
         editorBtn.setOnClickListener(v -> CaptionAppearanceEditor.show(context));
 
-        TextView apiBtn = makePillButton(context, "", true);
-        apiBtn.setGravity(Gravity.CENTER);
-        apiBtn.setPadding(Dim.dp(10), Dim.dp(10), Dim.dp(10), Dim.dp(10));
-        Runnable refreshApiLabel = () -> apiBtn.setText(
-                str("morphe_dual_captions_api_button") + " · " + providerShortName(Settings.CAPTION_TRANSLATE_PROVIDER.get()));
-        refreshApiLabel.run();
-        apiBtn.setOnClickListener(v -> showApiDialog(context, refreshApiLabel));
-
-        addWeighted(actions, editorBtn, 0, Dim.dp(6));
-        addWeighted(actions, apiBtn, Dim.dp(6), 0);
+        TextView resetBtn = makePillButton(context, str("morphe_dual_captions_reset_style"), false);
+        resetBtn.setGravity(Gravity.CENTER);
+        resetBtn.setPadding(Dim.dp(8), Dim.dp(10), Dim.dp(8), Dim.dp(10));
+        resetBtn.setOnClickListener(v -> {
+            Settings.BILINGUAL_CAPTION_STYLE.save("");
+            Settings.CAPTION_STYLE.save("");
+            Settings.BILINGUAL_SECONDARY_CAPTION_STYLE.save("");
+            Settings.BILINGUAL_CAPTION_SCALE.save(100);
+            Settings.CAPTION_SCALE.save(100);
+            Settings.BILINGUAL_SECONDARY_CAPTION_SCALE.save(-1);
+            Settings.BILINGUAL_CAPTION_POSITION.save(-1);
+            Settings.CAPTION_POSITION.save(-1);
+            Settings.BILINGUAL_CAPTION_WIDTH_MODE.save(-1);
+            Settings.CAPTION_WIDTH_MODE.save(-1);
+            Settings.BILINGUAL_CAPTION_GAP.save(-1);
+            CaptionTracks.refreshCaptionAppearance();
+            Utils.showToastShort(str("morphe_dual_captions_reset_toast"));
+            rebuildStyle.run();
+        });
+        addWeighted(actions, editorBtn, 0, Dim.dp(4));
+        addWeighted(actions, resetBtn, Dim.dp(4), 0);
         body.addView(actions);
-
-        scroll.addView(body);
-        outer.addView(scroll, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
-        return outer;
+        return body;
     }
 
+    private static void applyStylePreset(int preset) {
+        Settings.BILINGUAL_CAPTION_INDEPENDENT.save(true);
+        CaptionAppearanceStyle primary = CaptionAppearanceStyle.DEFAULT;
+        CaptionAppearanceStyle secondary = CaptionAppearanceStyle.DEFAULT;
+        switch (preset) {
+            case 0 -> { // Classic: white text, black 70% bg
+                primary = primary.with(Field.TEXT_COLOR, 0).with(Field.LINE_COLOR, 1).with(Field.LINE_OPACITY, 7).with(Field.TEXT_OPACITY, 10);
+                secondary = secondary.with(Field.TEXT_COLOR, 0).with(Field.LINE_COLOR, 1).with(Field.LINE_OPACITY, 7).with(Field.TEXT_OPACITY, 10);
+            }
+            case 1 -> { // Study (Language Reactor): white primary, yellow secondary, black 70% bg
+                primary = primary.with(Field.TEXT_COLOR, 0).with(Field.LINE_COLOR, 1).with(Field.LINE_OPACITY, 7).with(Field.TEXT_OPACITY, 10);
+                secondary = secondary.with(Field.TEXT_COLOR, 2).with(Field.LINE_COLOR, 1).with(Field.LINE_OPACITY, 7).with(Field.TEXT_OPACITY, 10);
+            }
+            case 2 -> { // Cinema: white text + strong outline, transparent bg
+                primary = primary.with(Field.TEXT_COLOR, 0).with(Field.LINE_OPACITY, 0).with(Field.SHADOW, CaptionAppearanceStyle.OUTLINE).with(Field.TEXT_OPACITY, 10);
+                secondary = secondary.with(Field.TEXT_COLOR, 2).with(Field.LINE_OPACITY, 0).with(Field.SHADOW, CaptionAppearanceStyle.OUTLINE).with(Field.TEXT_OPACITY, 10);
+            }
+            case 3 -> { // Soft: cyan secondary, black 40% bg
+                primary = primary.with(Field.TEXT_COLOR, 0).with(Field.LINE_COLOR, 1).with(Field.LINE_OPACITY, 4).with(Field.TEXT_OPACITY, 9);
+                secondary = secondary.with(Field.TEXT_COLOR, 3).with(Field.LINE_COLOR, 1).with(Field.LINE_OPACITY, 4).with(Field.TEXT_OPACITY, 9);
+            }
+        }
+        Settings.BILINGUAL_CAPTION_STYLE.save(primary.encode());
+        Settings.CAPTION_STYLE.save(primary.encode());
+        Settings.BILINGUAL_SECONDARY_CAPTION_STYLE.save(secondary.encode());
+        CaptionTracks.refreshCaptionAppearance();
+    }
+
+    private static LinearLayout makeColorRow(Context context, String labelText, int activeIdx, IntAction onPick) {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setPadding(0, Dim.dp(3), 0, Dim.dp(6));
+        row.addView(makeHint(context, labelText, TEXT_PRIMARY));
+
+        LinearLayout swatches = new LinearLayout(context);
+        swatches.setOrientation(LinearLayout.HORIZONTAL);
+        swatches.setPadding(0, Dim.dp(4), 0, 0);
+        List<View> views = new ArrayList<>();
+        for (int i = 0; i < SWATCH_COLORS.length; i++) {
+            final int idx = i;
+            View circle = new View(context);
+            circle.setBackground(makeSwatchDrawable(SWATCH_COLORS[i], i == activeIdx));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Dim.dp(28), Dim.dp(28));
+            lp.setMargins(0, 0, Dim.dp(8), 0);
+            views.add(circle);
+            circle.setOnClickListener(v -> {
+                for (int j = 0; j < SWATCH_COLORS.length; j++) {
+                    views.get(j).setBackground(makeSwatchDrawable(SWATCH_COLORS[j], j == idx));
+                }
+                onPick.accept(idx);
+            });
+            swatches.addView(circle, lp);
+        }
+        row.addView(swatches);
+        return row;
+    }
+
+    private static GradientDrawable makeSwatchDrawable(int color, boolean selected) {
+        GradientDrawable d = new GradientDrawable();
+        d.setShape(GradientDrawable.OVAL);
+        d.setColor(color);
+        d.setStroke(selected ? Dim.dp(3) : Dim.dp(1), selected ? ACCENT : 0x88FFFFFF);
+        return d;
+    }
+
+    // -------------------------------------------------------------------------
+    // Tab 3: AI & Free Translation API Settings + Live Tester
+    // -------------------------------------------------------------------------
+    @SuppressLint("SetTextI18n")
+    private static LinearLayout buildApiTab(Context context, Dialog dialog, Runnable refreshBadge) {
+        LinearLayout body = new LinearLayout(context);
+        body.setOrientation(LinearLayout.VERTICAL);
+
+        body.addView(makeSectionLabel(context, str("morphe_caption_translate_provider_title")));
+        CaptionTranslateProvider[] selected = {Settings.CAPTION_TRANSLATE_PROVIDER.get()};
+        CaptionTranslateProvider[] providers = CaptionTranslateProvider.values();
+        List<TextView> providerChips = new ArrayList<>();
+
+        LinearLayout providerBox = makeCard(context);
+        for (CaptionTranslateProvider p : providers) {
+            TextView chip = makePillButton(context, providerFullName(p), p == selected[0]);
+            chip.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            chip.setPadding(Dim.dp(10), Dim.dp(8), Dim.dp(10), Dim.dp(8));
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            cp.setMargins(0, Dim.dp(2), 0, Dim.dp(2));
+            providerChips.add(chip);
+            providerBox.addView(chip, cp);
+        }
+        body.addView(providerBox);
+
+        // API Key + Show/Hide + Paste + Clear
+        body.addView(spacer(context, 10));
+        TextView keyLabel = makeSectionLabel(context, str("morphe_caption_translate_api_key_title"));
+        body.addView(keyLabel);
+        LinearLayout keyRow = new LinearLayout(context);
+        keyRow.setOrientation(LinearLayout.HORIZONTAL);
+        keyRow.setGravity(Gravity.CENTER_VERTICAL);
+        EditText keyInput = makeInput(context, str("morphe_caption_translate_api_key_hint"), true);
+        keyInput.setText(loadInitialApiKey(selected[0]));
+        boolean[] keyVisible = {false};
+
+        TextView eyeBtn = makePillButton(context, "👁", false);
+        eyeBtn.setPadding(Dim.dp(9), Dim.dp(10), Dim.dp(9), Dim.dp(10));
+        eyeBtn.setOnClickListener(v -> {
+            keyVisible[0] = !keyVisible[0];
+            keyInput.setInputType(keyVisible[0]
+                    ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD
+                    : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            keyInput.setSelection(keyInput.getText().length());
+        });
+
+        TextView pasteBtn = makePillButton(context, str("morphe_dual_captions_paste"), false);
+        pasteBtn.setPadding(Dim.dp(9), Dim.dp(10), Dim.dp(9), Dim.dp(10));
+        pasteBtn.setOnClickListener(v -> {
+            ClipboardManager cm = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null && cm.hasPrimaryClip()) {
+                ClipData clip = cm.getPrimaryClip();
+                if (clip != null && clip.getItemCount() > 0 && clip.getItemAt(0).getText() != null) {
+                    keyInput.setText(clip.getItemAt(0).getText().toString().trim());
+                }
+            }
+        });
+
+        TextView clearBtn = makePillButton(context, "✕", false);
+        clearBtn.setPadding(Dim.dp(9), Dim.dp(10), Dim.dp(9), Dim.dp(10));
+        clearBtn.setOnClickListener(v -> keyInput.setText(""));
+
+        addWeighted(keyRow, keyInput, 0, Dim.dp(4));
+        keyRow.addView(eyeBtn);
+        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        pp.setMargins(Dim.dp(4), 0, Dim.dp(4), 0);
+        keyRow.addView(pasteBtn, pp);
+        keyRow.addView(clearBtn);
+        body.addView(keyRow);
+
+        // Base URL
+        TextView urlLabel = makeSectionLabel(context, str("morphe_caption_translate_base_url_title"));
+        urlLabel.setPadding(0, Dim.dp(8), 0, Dim.dp(4));
+        EditText urlInput = makeInput(context, selected[0].defaultBaseUrl(), false);
+        urlInput.setText(Settings.CAPTION_TRANSLATE_BASE_URL.get());
+        body.addView(urlLabel);
+        body.addView(urlInput);
+
+        // Model + Suggested Model Chips
+        TextView modelLabel = makeSectionLabel(context, str("morphe_caption_translate_model_title"));
+        modelLabel.setPadding(0, Dim.dp(8), 0, Dim.dp(4));
+        EditText modelInput = makeInput(context, selected[0].defaultModel(), false);
+        modelInput.setText(Settings.CAPTION_TRANSLATE_MODEL.get());
+        HorizontalScrollView modelScroll = new HorizontalScrollView(context);
+        modelScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout modelChipsRow = new LinearLayout(context);
+        modelChipsRow.setOrientation(LinearLayout.HORIZONTAL);
+        modelChipsRow.setPadding(0, Dim.dp(4), 0, Dim.dp(4));
+        modelScroll.addView(modelChipsRow);
+        body.addView(modelLabel);
+        body.addView(modelInput);
+        body.addView(modelScroll);
+
+        // AI Style & Prompt section
+        TextView styleLabel = makeSectionLabel(context, str("morphe_caption_translate_style_title"));
+        styleLabel.setPadding(0, Dim.dp(8), 0, Dim.dp(4));
+        body.addView(styleLabel);
+        CaptionTranslateStyle[] selectedStyle = {Settings.CAPTION_TRANSLATE_STYLE.get()};
+        CaptionTranslateStyle[] allStyles = CaptionTranslateStyle.values();
+        List<TextView> styleChips = new ArrayList<>();
+        HorizontalScrollView styleScroll = new HorizontalScrollView(context);
+        styleScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout styleRow = new LinearLayout(context);
+        styleRow.setOrientation(LinearLayout.HORIZONTAL);
+        for (CaptionTranslateStyle st : allStyles) {
+            TextView chip = makeModeChip(context, styleDisplayName(st));
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+            chip.setPadding(Dim.dp(10), Dim.dp(7), Dim.dp(10), Dim.dp(7));
+            LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            sp.setMargins(0, 0, Dim.dp(6), 0);
+            styleChips.add(chip);
+            styleRow.addView(chip, sp);
+        }
+        styleScroll.addView(styleRow);
+        body.addView(styleScroll);
+
+        EditText customPromptInput = makeInput(context, str("morphe_caption_translate_custom_prompt_hint"), false);
+        customPromptInput.setSingleLine(false);
+        customPromptInput.setMinLines(2);
+        customPromptInput.setText(Settings.CAPTION_TRANSLATE_CUSTOM_PROMPT.get());
+        LinearLayout.LayoutParams cpp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cpp.setMargins(0, Dim.dp(6), 0, Dim.dp(4));
+        body.addView(customPromptInput, cpp);
+
+        // Temperature slider
+        int[] tempVal = {Math.max(0, Math.min(100, Settings.CAPTION_TRANSLATE_TEMPERATURE.get()))};
+        LinearLayout tempRow = makeSliderRow(context, str("morphe_caption_translate_temperature_title"),
+                0, 100, 5, tempVal[0], v -> String.format(Locale.ROOT, "%.2f", v / 100.0), v -> tempVal[0] = v);
+        body.addView(tempRow);
+
+        // Fallback switch
+        Switch fallbackSwitch = new Switch(context);
+        fallbackSwitch.setText(str("morphe_caption_translate_fallback_title"));
+        fallbackSwitch.setTextColor(TEXT_PRIMARY);
+        fallbackSwitch.setChecked(Settings.CAPTION_TRANSLATE_FALLBACK.get());
+        fallbackSwitch.setPadding(0, Dim.dp(6), 0, Dim.dp(6));
+        body.addView(fallbackSwitch);
+
+        // Status text for live API test
+        TextView statusText = makeHint(context, "", TEXT_SECONDARY);
+        statusText.setPadding(Dim.dp(4), Dim.dp(4), Dim.dp(4), Dim.dp(6));
+        body.addView(statusText);
+
+        Runnable syncFields = () -> {
+            CaptionTranslateProvider p = selected[0];
+            for (int i = 0; i < providers.length; i++) {
+                styleModeChip(providerChips.get(i), providers[i] == p);
+            }
+            boolean showKey = p != CaptionTranslateProvider.GOOGLE_EDGE;
+            keyLabel.setVisibility(showKey ? View.VISIBLE : View.GONE);
+            keyRow.setVisibility(showKey ? View.VISIBLE : View.GONE);
+            keyInput.setHint(p == CaptionTranslateProvider.MYMEMORY
+                    ? str("morphe_dual_captions_mymemory_email_hint")
+                    : str("morphe_caption_translate_api_key_hint"));
+            urlLabel.setVisibility(p.usesBaseUrl() ? View.VISIBLE : View.GONE);
+            urlInput.setVisibility(p.usesBaseUrl() ? View.VISIBLE : View.GONE);
+            urlInput.setHint(p.defaultBaseUrl());
+
+            boolean isLlm = p.isLlm();
+            modelLabel.setVisibility(isLlm ? View.VISIBLE : View.GONE);
+            modelInput.setVisibility(isLlm ? View.VISIBLE : View.GONE);
+            modelInput.setHint(p.defaultModel());
+            modelScroll.setVisibility(isLlm && p.suggestedModels().length > 0 ? View.VISIBLE : View.GONE);
+            modelChipsRow.removeAllViews();
+            for (String m : p.suggestedModels()) {
+                TextView mChip = makePillButton(context, m, m.equals(modelInput.getText().toString().trim()));
+                mChip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10);
+                mChip.setPadding(Dim.dp(8), Dim.dp(5), Dim.dp(8), Dim.dp(5));
+                LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                mp.setMargins(0, 0, Dim.dp(5), 0);
+                mChip.setOnClickListener(v -> {
+                    modelInput.setText(m);
+                    for (int k = 0; k < modelChipsRow.getChildCount(); k++) {
+                        View child = modelChipsRow.getChildAt(k);
+                        if (child instanceof TextView tv) {
+                            styleModeChip(tv, tv == mChip);
+                        }
+                    }
+                });
+                modelChipsRow.addView(mChip, mp);
+            }
+
+            styleLabel.setVisibility(isLlm ? View.VISIBLE : View.GONE);
+            styleScroll.setVisibility(isLlm ? View.VISIBLE : View.GONE);
+            customPromptInput.setVisibility(isLlm && selectedStyle[0] == CaptionTranslateStyle.CUSTOM ? View.VISIBLE : View.GONE);
+            tempRow.setVisibility(isLlm ? View.VISIBLE : View.GONE);
+            fallbackSwitch.setVisibility(showKey ? View.VISIBLE : View.GONE);
+
+            for (int i = 0; i < allStyles.length; i++) {
+                styleModeChip(styleChips.get(i), allStyles[i] == selectedStyle[0]);
+            }
+        };
+
+        for (int i = 0; i < providers.length; i++) {
+            final CaptionTranslateProvider p = providers[i];
+            providerChips.get(i).setOnClickListener(v -> {
+                CaptionTranslateProvider prev = selected[0];
+                selected[0] = p;
+                if (prev != p && prev.usesBaseUrl()) {
+                    urlInput.setText("");
+                }
+                urlInput.setHint(p.defaultBaseUrl());
+                if (prev != p && p.isLlm()) {
+                    modelInput.setText(p.defaultModel());
+                }
+                syncFields.run();
+            });
+        }
+        for (int i = 0; i < allStyles.length; i++) {
+            final CaptionTranslateStyle st = allStyles[i];
+            styleChips.get(i).setOnClickListener(v -> {
+                selectedStyle[0] = st;
+                syncFields.run();
+            });
+        }
+        syncFields.run();
+
+        // Test & Save buttons
+        LinearLayout btnRow = new LinearLayout(context);
+        btnRow.setOrientation(LinearLayout.HORIZONTAL);
+        btnRow.setWeightSum(2f);
+        btnRow.setPadding(0, Dim.dp(6), 0, Dim.dp(6));
+
+        Button testBtn = new Button(context);
+        testBtn.setText(str("morphe_dual_captions_test_api"));
+        testBtn.setAllCaps(false);
+        testBtn.setTextColor(TEXT_PRIMARY);
+        testBtn.setBackground(roundedRect(CHIP_BG, Dim.dp(10), 0, 0));
+
+        Button saveBtn = new Button(context);
+        saveBtn.setText(str("morphe_dual_captions_save"));
+        saveBtn.setAllCaps(false);
+        saveBtn.setTextColor(Color.WHITE);
+        saveBtn.setBackground(roundedRect(ACCENT, Dim.dp(10), 0, 0));
+
+        testBtn.setOnClickListener(v -> {
+            CaptionTranslateProvider p = selected[0];
+            String key = keyInput.getText().toString().trim();
+            String url = urlInput.getText().toString().trim();
+            if (url.isEmpty()) url = p.defaultBaseUrl();
+            String model = modelInput.getText().toString().trim();
+            if (model.isEmpty()) model = p.defaultModel();
+            String target = effectivePrimaryLanguage();
+            if ("video".equalsIgnoreCase(target) || "default".equalsIgnoreCase(target)) target = "ar";
+            CaptionTranslateStyle st = selectedStyle[0];
+            String customPrompt = customPromptInput.getText().toString().trim();
+            int temperature = tempVal[0];
+
+            statusText.setTextColor(TEXT_SECONDARY);
+            statusText.setText(str("morphe_dual_captions_testing_api"));
+            testBtn.setEnabled(false);
+
+            final String fUrl = url;
+            final String fModel = model;
+            final String fTarget = target;
+            Utils.runOnBackgroundThread(() -> {
+                long startMs = System.nanoTime() / 1_000_000L;
+                try {
+                    String sample = "Hello, welcome to dual subtitles!";
+                    String translated;
+                    if (p == CaptionTranslateProvider.GOOGLE_EDGE) {
+                        CaptionBlockTranslator freeOnly = new CaptionBlockTranslator(
+                                Requester::openConnection, () -> System.nanoTime() / 1_000_000L);
+                        CaptionBlockTranslator.Source src = freeOnly.forDocument(() -> true);
+                        CaptionSession.TranslationBatch batch = src.translateBatch(
+                                "en", fTarget, List.of(sample), () -> true, () -> true, s -> {});
+                        translated = batch.values().get(0);
+                        if (translated == null) throw new Exception("Free endpoint returned empty result");
+                    } else {
+                        CaptionExternalTranslator.Config cfg = new CaptionExternalTranslator.Config(
+                                p, key, fUrl, fModel, false, st, customPrompt, temperature);
+                        if (!cfg.isActive()) {
+                            throw new IllegalStateException("API key or URL is missing");
+                        }
+                        CaptionExternalTranslator ext = new CaptionExternalTranslator(
+                                Requester::openConnection, () -> System.nanoTime() / 1_000_000L, () -> cfg);
+                        long deadline = (System.nanoTime() / 1_000_000L) + 15_000L;
+                        translated = ext.translate(cfg, "en", fTarget, List.of(sample), deadline, () -> true, null, null).get(0);
+                    }
+                    long elapsed = (System.nanoTime() / 1_000_000L) - startMs;
+                    final String out = "✓ (" + elapsed + " ms) " + translated;
+                    Utils.runOnMainThread(() -> {
+                        statusText.setTextColor(OK_COLOR);
+                        statusText.setText(out);
+                        testBtn.setEnabled(true);
+                    });
+                } catch (Exception ex) {
+                    String msg = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
+                    Utils.runOnMainThread(() -> {
+                        statusText.setTextColor(ERROR_COLOR);
+                        statusText.setText("✕ " + msg);
+                        testBtn.setEnabled(true);
+                    });
+                }
+            });
+        });
+
+        saveBtn.setOnClickListener(v -> {
+            Settings.CAPTION_TRANSLATE_PROVIDER.save(selected[0]);
+            Settings.CAPTION_TRANSLATE_API_KEY.save(keyInput.getText().toString().trim());
+            Settings.CAPTION_TRANSLATE_BASE_URL.save(urlInput.getText().toString().trim());
+            Settings.CAPTION_TRANSLATE_MODEL.save(modelInput.getText().toString().trim());
+            Settings.CAPTION_TRANSLATE_STYLE.save(selectedStyle[0]);
+            Settings.CAPTION_TRANSLATE_CUSTOM_PROMPT.save(customPromptInput.getText().toString().trim());
+            Settings.CAPTION_TRANSLATE_TEMPERATURE.save(tempVal[0]);
+            Settings.CAPTION_TRANSLATE_FALLBACK.save(fallbackSwitch.isChecked());
+            CaptionTracks.resetCaptionTranslator();
+            refreshBadge.run();
+            Utils.showToastShort(str("morphe_dual_captions_api_saved_toast"));
+        });
+
+        addWeighted(btnRow, testBtn, 0, Dim.dp(4));
+        addWeighted(btnRow, saveBtn, Dim.dp(4), 0);
+        body.addView(btnRow);
+        return body;
+    }
+
+    private static String loadInitialApiKey(CaptionTranslateProvider provider) {
+        String key = Settings.CAPTION_TRANSLATE_API_KEY.get();
+        if (key.isEmpty()) {
+            if (provider == CaptionTranslateProvider.DEEPL) return Settings.TRANSLATE_DEEPL_API_KEY.get();
+            if (provider == CaptionTranslateProvider.OPENROUTER) return Settings.VOT_OPENROUTER_API_KEY.get();
+        }
+        return key;
+    }
+
+    // -------------------------------------------------------------------------
+    // Shared helpers
+    // -------------------------------------------------------------------------
     private static DisplayMode currentMode() {
         String savedPrimary = Settings.DUAL_CAPTIONS_SAVED_PRIMARY.get();
         String secondary = Settings.SECONDARY_CAPTION_LANGUAGE.get();
         boolean dualOn = Settings.DUAL_CAPTIONS_ENABLED.get();
-        if (dualOn && CaptionLanguage.hasSecondaryPreference(secondary)) {
-            return DisplayMode.DUAL;
-        }
-        if (!savedPrimary.isEmpty()) {
-            return DisplayMode.SECONDARY_ONLY;
-        }
-        if (!dualOn) {
-            return DisplayMode.OFF;
-        }
-        return DisplayMode.PRIMARY_ONLY;
+        if (dualOn && CaptionLanguage.hasSecondaryPreference(secondary)) return DisplayMode.DUAL;
+        if (!savedPrimary.isEmpty()) return DisplayMode.SECONDARY_ONLY;
+        return dualOn ? DisplayMode.PRIMARY_ONLY : DisplayMode.OFF;
     }
 
     private static void applyMode(DisplayMode mode) {
         String savedPrimary = Settings.DUAL_CAPTIONS_SAVED_PRIMARY.get();
         String currentPrimary = effectivePrimaryLanguage();
         String secondary = effectiveSecondaryLanguage();
-
         switch (mode) {
             case DUAL -> {
                 String restoredPrimary = savedPrimary.isEmpty() ? currentPrimary : savedPrimary;
@@ -427,7 +1041,7 @@ public final class DualCaptionsPanel {
         return CaptionLanguage.hasSecondaryPreference(sec) ? sec : "en";
     }
 
-    private static void saveStyleField(Field field, int step) {
+    private static void savePrimaryStyleField(Field field, int step) {
         int clamped = Math.max(0, Math.min(field.max, step));
         CaptionAppearanceStyle bi = CaptionAppearanceStyle.decode(Settings.BILINGUAL_CAPTION_STYLE.get());
         Settings.BILINGUAL_CAPTION_STYLE.save(bi.with(field, clamped).encode());
@@ -435,17 +1049,31 @@ public final class DualCaptionsPanel {
         Settings.CAPTION_STYLE.save(single.with(field, clamped).encode());
     }
 
+    private static void saveSharedStyleField(Field field, int step) {
+        savePrimaryStyleField(field, step);
+        if (Settings.BILINGUAL_CAPTION_INDEPENDENT.get()
+                && !Settings.BILINGUAL_SECONDARY_CAPTION_STYLE.get().isEmpty()) {
+            int clamped = Math.max(0, Math.min(field.max, step));
+            CaptionAppearanceStyle sec = CaptionAppearanceStyle.decode(Settings.BILINGUAL_SECONDARY_CAPTION_STYLE.get());
+            Settings.BILINGUAL_SECONDARY_CAPTION_STYLE.save(sec.with(field, clamped).encode());
+        }
+    }
+
+    private static int readStyleField(String encoded, Field field, int fallback) {
+        int v = CaptionAppearanceStyle.decode(encoded).get(field);
+        return v < 0 ? fallback : v;
+    }
+
     private static int readOpacityPercent(Field field, int fallback) {
-        CaptionAppearanceStyle style = CaptionAppearanceStyle.decode(Settings.BILINGUAL_CAPTION_STYLE.get());
-        int val = style.get(field);
-        return val < 0 ? fallback : Math.min(100, val * 10);
+        int v = CaptionAppearanceStyle.decode(Settings.BILINGUAL_CAPTION_STYLE.get()).get(field);
+        return v < 0 ? fallback : Math.min(100, v * 10);
     }
 
     private static LinearLayout makePositionSlider(Context context, int currentPos,
                                                    TextView[] valueRef, SeekBar[] seekRef) {
         LinearLayout box = new LinearLayout(context);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(0, Dim.dp(4), 0, Dim.dp(2));
+        box.setPadding(0, Dim.dp(4), 0, Dim.dp(4));
 
         LinearLayout top = new LinearLayout(context);
         top.setOrientation(LinearLayout.HORIZONTAL);
@@ -456,7 +1084,6 @@ public final class DualCaptionsPanel {
         top.addView(val);
         box.addView(top);
 
-        // Progress 0 = auto (-1), 1..101 = 0%..100%
         SeekBar bar = new SeekBar(context);
         bar.setMax(101);
         bar.setProgress(currentPos < 0 ? 0 : Math.min(100, currentPos) + 1);
@@ -479,37 +1106,13 @@ public final class DualCaptionsPanel {
         return box;
     }
 
-    private static void addPresetButton(Context context, LinearLayout row, String label, int pos,
-                                        SeekBar bar, TextView valueText) {
-        TextView btn = makePillButton(context, label, false);
-        btn.setGravity(Gravity.CENTER);
-        btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        btn.setPadding(Dim.dp(4), Dim.dp(6), Dim.dp(4), Dim.dp(6));
-        btn.setOnClickListener(v -> {
-            Settings.BILINGUAL_CAPTION_POSITION.save(pos);
-            Settings.CAPTION_POSITION.save(pos);
-            bar.setProgress(pos < 0 ? 0 : pos + 1);
-            valueText.setText(formatPos(pos));
-            CaptionTracks.refreshCaptionAppearance();
-        });
-        addWeighted(row, btn, Dim.dp(2), Dim.dp(2));
-    }
-
     private static String formatPos(int pos) {
         return pos < 0 ? str("morphe_caption_position_automatic") : pos + "%";
     }
 
-    private interface IntAction {
-        void accept(int value);
-    }
-
-    private interface IntFormatter {
-        String format(int value);
-    }
-
-    private interface StringAction {
-        void accept(String value);
-    }
+    private interface IntAction { void accept(int value); }
+    private interface IntFormatter { String format(int value); }
+    private interface StringAction { void accept(String value); }
 
     private static LinearLayout makeSliderRow(Context context, String title, int min, int max, int step,
                                               int initial, IntFormatter fmt, IntAction onChange) {
@@ -577,8 +1180,7 @@ public final class DualCaptionsPanel {
         LinearLayout list = new LinearLayout(context);
         list.setOrientation(LinearLayout.VERTICAL);
         scroll.addView(list);
-        root.addView(scroll, new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, Dim.dp(340)));
+        root.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Dim.dp(340)));
 
         Runnable[] populate = new Runnable[1];
         populate[0] = () -> {
@@ -588,20 +1190,14 @@ public final class DualCaptionsPanel {
                 String name = displayLanguageName(code);
                 if (!query.isEmpty()
                         && !code.toLowerCase(Locale.ROOT).contains(query)
-                        && !name.toLowerCase(Locale.ROOT).contains(query)) {
-                    continue;
-                }
-                boolean selected = code.equalsIgnoreCase(current);
-                TextView row = makePillButton(context, name + "  (" + code + ")", selected);
+                        && !name.toLowerCase(Locale.ROOT).contains(query)) continue;
+                TextView row = makePillButton(context, name + "  (" + code + ")", code.equalsIgnoreCase(current));
                 row.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
                 row.setPadding(Dim.dp(12), Dim.dp(10), Dim.dp(12), Dim.dp(10));
                 LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
                 rp.setMargins(0, Dim.dp(3), 0, Dim.dp(3));
-                row.setOnClickListener(v -> {
-                    onPick.accept(code);
-                    picker.dismiss();
-                });
+                row.setOnClickListener(v -> { onPick.accept(code); picker.dismiss(); });
                 list.addView(row, rp);
             }
         };
@@ -609,9 +1205,7 @@ public final class DualCaptionsPanel {
 
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-            @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
-                populate[0].run();
-            }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { populate[0].run(); }
             @Override public void afterTextChanged(Editable s) {}
         });
 
@@ -626,241 +1220,18 @@ public final class DualCaptionsPanel {
         CaptionDialogs.show(picker, () -> {});
     }
 
-    @SuppressLint("SetTextI18n")
-    private static void showApiDialog(Context context, Runnable onSaved) {
-        Dialog dialog = new Dialog(context);
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        dialog.setCanceledOnTouchOutside(true);
-
-        LinearLayout root = new LinearLayout(context);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setBackground(roundedRect(SURFACE_BG, Dim.dp(18), 0x33FFFFFF, Dim.dp(1)));
-        root.setPadding(Dim.dp(16), Dim.dp(14), Dim.dp(16), Dim.dp(14));
-
-        TextView title = new TextView(context);
-        title.setText(str("morphe_caption_translation_api_title"));
-        title.setTextColor(TEXT_PRIMARY);
-        title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        title.setTypeface(Typeface.DEFAULT_BOLD);
-        root.addView(title);
-
-        ScrollView scroll = new ScrollView(context);
-        LinearLayout body = new LinearLayout(context);
-        body.setOrientation(LinearLayout.VERTICAL);
-        body.setPadding(0, Dim.dp(10), 0, Dim.dp(4));
-
-        // Provider selector chips
-        body.addView(makeSectionLabel(context, str("morphe_caption_translate_provider_title")));
-        CaptionTranslateProvider[] selected = {Settings.CAPTION_TRANSLATE_PROVIDER.get()};
-        CaptionTranslateProvider[] allProviders = CaptionTranslateProvider.values();
-        List<TextView> chips = new ArrayList<>();
-
-        LinearLayout chipBox = new LinearLayout(context);
-        chipBox.setOrientation(LinearLayout.VERTICAL);
-        for (CaptionTranslateProvider p : allProviders) {
-            TextView chip = makePillButton(context, providerFullName(p), p == selected[0]);
-            chip.setGravity(Gravity.START | Gravity.CENTER_VERTICAL);
-            chip.setPadding(Dim.dp(12), Dim.dp(9), Dim.dp(12), Dim.dp(9));
-            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            cp.setMargins(0, Dim.dp(3), 0, Dim.dp(3));
-            chips.add(chip);
-            chipBox.addView(chip, cp);
-        }
-        body.addView(chipBox);
-
-        // API Key input + paste button
-        body.addView(spacer(context, 8));
-        body.addView(makeSectionLabel(context, str("morphe_caption_translate_api_key_title")));
-        LinearLayout keyRow = new LinearLayout(context);
-        keyRow.setOrientation(LinearLayout.HORIZONTAL);
-        keyRow.setGravity(Gravity.CENTER_VERTICAL);
-        EditText keyInput = makeInput(context, str("morphe_caption_translate_api_key_hint"), true);
-        String savedKey = Settings.CAPTION_TRANSLATE_API_KEY.get();
-        if (savedKey.isEmpty() && selected[0] == CaptionTranslateProvider.DEEPL) {
-            savedKey = Settings.TRANSLATE_DEEPL_API_KEY.get();
-        }
-        keyInput.setText(savedKey);
-        TextView pasteBtn = makePillButton(context, str("morphe_dual_captions_paste"), false);
-        pasteBtn.setPadding(Dim.dp(10), Dim.dp(10), Dim.dp(10), Dim.dp(10));
-        pasteBtn.setOnClickListener(v -> {
-            ClipboardManager cm = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
-            if (cm != null && cm.hasPrimaryClip()) {
-                ClipData clip = cm.getPrimaryClip();
-                if (clip != null && clip.getItemCount() > 0 && clip.getItemAt(0).getText() != null) {
-                    keyInput.setText(clip.getItemAt(0).getText().toString().trim());
-                }
-            }
-        });
-        addWeighted(keyRow, keyInput, 0, Dim.dp(6));
-        keyRow.addView(pasteBtn);
-        body.addView(keyRow);
-
-        // Base URL input
-        TextView urlLabel = makeSectionLabel(context, str("morphe_caption_translate_base_url_title"));
-        urlLabel.setPadding(0, Dim.dp(8), 0, Dim.dp(4));
-        body.addView(urlLabel);
-        EditText urlInput = makeInput(context, selected[0].defaultBaseUrl(), false);
-        urlInput.setText(Settings.CAPTION_TRANSLATE_BASE_URL.get());
-        body.addView(urlInput);
-
-        // Model input
-        TextView modelLabel = makeSectionLabel(context, str("morphe_caption_translate_model_title"));
-        modelLabel.setPadding(0, Dim.dp(8), 0, Dim.dp(4));
-        body.addView(modelLabel);
-        EditText modelInput = makeInput(context, selected[0].defaultModel(), false);
-        modelInput.setText(Settings.CAPTION_TRANSLATE_MODEL.get());
-        body.addView(modelInput);
-
-        // Fallback toggle
-        Switch fallbackSwitch = new Switch(context);
-        fallbackSwitch.setText(str("morphe_caption_translate_fallback_title"));
-        fallbackSwitch.setTextColor(TEXT_PRIMARY);
-        fallbackSwitch.setChecked(Settings.CAPTION_TRANSLATE_FALLBACK.get());
-        fallbackSwitch.setPadding(0, Dim.dp(10), 0, Dim.dp(6));
-        body.addView(fallbackSwitch);
-
-        // Status label for live API test
-        TextView statusText = makeHint(context, "", TEXT_SECONDARY);
-        statusText.setPadding(Dim.dp(4), Dim.dp(6), Dim.dp(4), Dim.dp(6));
-        body.addView(statusText);
-
-        Runnable syncFields = () -> {
-            CaptionTranslateProvider p = selected[0];
-            for (int i = 0; i < allProviders.length; i++) {
-                styleModeChip(chips.get(i), allProviders[i] == p);
-            }
-            boolean needsKey = p != CaptionTranslateProvider.GOOGLE_EDGE;
-            keyRow.setVisibility(needsKey ? View.VISIBLE : View.GONE);
-            urlLabel.setVisibility(p.usesBaseUrl() ? View.VISIBLE : View.GONE);
-            urlInput.setVisibility(p.usesBaseUrl() ? View.VISIBLE : View.GONE);
-            urlInput.setHint(p.defaultBaseUrl());
-            modelLabel.setVisibility(p.usesModel() ? View.VISIBLE : View.GONE);
-            modelInput.setVisibility(p.usesModel() ? View.VISIBLE : View.GONE);
-            modelInput.setHint(p.defaultModel());
-            fallbackSwitch.setVisibility(needsKey ? View.VISIBLE : View.GONE);
-        };
-        for (int i = 0; i < allProviders.length; i++) {
-            final CaptionTranslateProvider p = allProviders[i];
-            chips.get(i).setOnClickListener(v -> {
-                selected[0] = p;
-                syncFields.run();
-            });
-        }
-        syncFields.run();
-
-        // Test & Save buttons
-        LinearLayout btnRow = new LinearLayout(context);
-        btnRow.setOrientation(LinearLayout.HORIZONTAL);
-        btnRow.setWeightSum(2f);
-        btnRow.setPadding(0, Dim.dp(6), 0, 0);
-
-        Button testBtn = new Button(context);
-        testBtn.setText(str("morphe_dual_captions_test_api"));
-        testBtn.setAllCaps(false);
-        testBtn.setTextColor(TEXT_PRIMARY);
-        testBtn.setBackground(roundedRect(CHIP_BG, Dim.dp(10), 0, 0));
-
-        Button saveBtn = new Button(context);
-        saveBtn.setText(str("morphe_dual_captions_save"));
-        saveBtn.setAllCaps(false);
-        saveBtn.setTextColor(Color.WHITE);
-        saveBtn.setBackground(roundedRect(ACCENT, Dim.dp(10), 0, 0));
-
-        testBtn.setOnClickListener(v -> {
-            CaptionTranslateProvider p = selected[0];
-            String key = keyInput.getText().toString().trim();
-            String url = urlInput.getText().toString().trim();
-            if (url.isEmpty()) url = p.defaultBaseUrl();
-            String model = modelInput.getText().toString().trim();
-            if (model.isEmpty()) model = p.defaultModel();
-            String target = effectivePrimaryLanguage();
-            if ("video".equalsIgnoreCase(target) || "default".equalsIgnoreCase(target)) target = "ar";
-
-            statusText.setTextColor(TEXT_SECONDARY);
-            statusText.setText(str("morphe_dual_captions_testing_api"));
-            testBtn.setEnabled(false);
-
-            final String fUrl = url;
-            final String fModel = model;
-            final String fTarget = target;
-            Utils.runOnBackgroundThread(() -> {
-                long startMs = System.nanoTime() / 1_000_000L;
-                try {
-                    String sample = "Hello, welcome to dual subtitles!";
-                    String translated;
-                    if (p == CaptionTranslateProvider.GOOGLE_EDGE) {
-                        CaptionBlockTranslator freeOnly = new CaptionBlockTranslator(
-                                Requester::openConnection, () -> System.nanoTime() / 1_000_000L);
-                        CaptionBlockTranslator.Source src = freeOnly.forDocument(() -> true);
-                        CaptionSession.TranslationBatch batch = src.translateBatch(
-                                "en", fTarget, List.of(sample), () -> true, () -> true, s -> {});
-                        translated = batch.values().get(0);
-                        if (translated == null) throw new Exception("Free endpoint returned empty result");
-                    } else {
-                        CaptionExternalTranslator.Config cfg = new CaptionExternalTranslator.Config(
-                                p, key, fUrl, fModel, false);
-                        if (!cfg.isActive()) {
-                            throw new IllegalStateException("API key or URL is missing");
-                        }
-                        CaptionExternalTranslator ext = new CaptionExternalTranslator(
-                                Requester::openConnection, () -> System.nanoTime() / 1_000_000L, () -> cfg);
-                        long deadline = (System.nanoTime() / 1_000_000L) + 12_000L;
-                        translated = ext.translate(cfg, "en", fTarget, List.of(sample), deadline, () -> true, null, null).get(0);
-                    }
-                    long elapsed = (System.nanoTime() / 1_000_000L) - startMs;
-                    final String out = "✓ (" + elapsed + " ms) " + translated;
-                    Utils.runOnMainThread(() -> {
-                        statusText.setTextColor(OK_COLOR);
-                        statusText.setText(out);
-                        testBtn.setEnabled(true);
-                    });
-                } catch (Exception ex) {
-                    String msg = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
-                    Utils.runOnMainThread(() -> {
-                        statusText.setTextColor(ERROR_COLOR);
-                        statusText.setText("✕ " + msg);
-                        testBtn.setEnabled(true);
-                    });
-                }
-            });
-        });
-
-        saveBtn.setOnClickListener(v -> {
-            Settings.CAPTION_TRANSLATE_PROVIDER.save(selected[0]);
-            Settings.CAPTION_TRANSLATE_API_KEY.save(keyInput.getText().toString().trim());
-            Settings.CAPTION_TRANSLATE_BASE_URL.save(urlInput.getText().toString().trim());
-            Settings.CAPTION_TRANSLATE_MODEL.save(modelInput.getText().toString().trim());
-            Settings.CAPTION_TRANSLATE_FALLBACK.save(fallbackSwitch.isChecked());
-            onSaved.run();
-            Utils.showToastShort(str("morphe_dual_captions_api_saved_toast"));
-            dialog.dismiss();
-        });
-
-        addWeighted(btnRow, testBtn, 0, Dim.dp(6));
-        addWeighted(btnRow, saveBtn, Dim.dp(6), 0);
-        body.addView(btnRow);
-
-        scroll.addView(body);
-        root.addView(scroll);
-
-        dialog.setContentView(root);
-        Window w = dialog.getWindow();
-        if (w != null) {
-            w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
-            WindowManager.LayoutParams lp = w.getAttributes();
-            lp.width = Math.min(context.getResources().getDisplayMetrics().widthPixels - Dim.dp(24), Dim.dp(420));
-            w.setAttributes(lp);
-        }
-        CaptionDialogs.show(dialog, () -> {});
-    }
-
     private static String providerShortName(CaptionTranslateProvider p) {
         return switch (p) {
             case GOOGLE_EDGE -> "Google/Edge";
+            case MYMEMORY -> "MyMemory";
             case DEEPL -> "DeepL";
             case GEMINI -> "Gemini";
-            case OPENAI_COMPATIBLE -> "OpenAI";
+            case OPENAI -> "OpenAI";
+            case GROQ -> "Groq";
+            case OPENROUTER -> "OpenRouter";
+            case DEEPSEEK -> "DeepSeek";
+            case CLAUDE -> "Claude";
+            case OPENAI_COMPATIBLE -> "Custom AI";
             case LIBRETRANSLATE -> "Libre";
         };
     }
@@ -868,10 +1239,27 @@ public final class DualCaptionsPanel {
     private static String providerFullName(CaptionTranslateProvider p) {
         return switch (p) {
             case GOOGLE_EDGE -> str("morphe_caption_translate_provider_google_edge");
+            case MYMEMORY -> str("morphe_caption_translate_provider_mymemory");
             case DEEPL -> "DeepL API";
-            case GEMINI -> "Google Gemini API";
+            case GEMINI -> "Google Gemini AI";
+            case OPENAI -> "OpenAI (ChatGPT)";
+            case GROQ -> str("morphe_caption_translate_provider_groq");
+            case OPENROUTER -> str("morphe_caption_translate_provider_openrouter");
+            case DEEPSEEK -> "DeepSeek AI";
+            case CLAUDE -> "Anthropic Claude";
             case OPENAI_COMPATIBLE -> str("morphe_caption_translate_provider_openai");
             case LIBRETRANSLATE -> "LibreTranslate";
+        };
+    }
+
+    private static String styleDisplayName(CaptionTranslateStyle st) {
+        return switch (st) {
+            case NATURAL -> str("morphe_caption_translate_style_natural");
+            case LITERAL -> str("morphe_caption_translate_style_literal");
+            case SIMPLE_ARABIC -> str("morphe_caption_translate_style_simple_ar");
+            case EGYPTIAN -> str("morphe_caption_translate_style_egyptian");
+            case TECHNICAL -> str("morphe_caption_translate_style_technical");
+            case CUSTOM -> str("morphe_caption_translate_style_custom");
         };
     }
 
@@ -926,7 +1314,7 @@ public final class DualCaptionsPanel {
         chip.setGravity(Gravity.CENTER);
         chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         chip.setTypeface(Typeface.DEFAULT_BOLD);
-        chip.setPadding(Dim.dp(4), Dim.dp(9), Dim.dp(4), Dim.dp(9));
+        chip.setPadding(Dim.dp(4), Dim.dp(8), Dim.dp(4), Dim.dp(8));
         styleModeChip(chip, false);
         return chip;
     }
@@ -955,9 +1343,7 @@ public final class DualCaptionsPanel {
         input.setTextColor(TEXT_PRIMARY);
         input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
         input.setSingleLine(true);
-        if (secret) {
-            input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        }
+        if (secret) input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
         input.setBackground(roundedRect(CARD_BG, Dim.dp(10), DIVIDER, Dim.dp(1)));
         input.setPadding(Dim.dp(12), Dim.dp(10), Dim.dp(12), Dim.dp(10));
         return input;

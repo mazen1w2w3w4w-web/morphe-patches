@@ -128,6 +128,10 @@ final class CaptionBlockTranslator {
         for (HttpURLConnection connection : inactive) connection.disconnect();
     }
 
+    void resetExternalCooldown() {
+        if (externalTranslator != null) externalTranslator.resetCooldown();
+    }
+
     /** The transport, quotas and cancellation registry are shared. Results live with one source document. */
     Source forDocument(BooleanSupplier current) {
         return new Source(current, Utils.createSizeRestrictedMap(CACHE_CAPACITY, true));
@@ -169,6 +173,14 @@ final class CaptionBlockTranslator {
         void retire() {
             // Old native timelines may retain this handle. Release its results immediately.
             cache = null;
+        }
+
+        void clearCache() {
+            var results = cache;
+            if (results == null) return;
+            synchronized (results) {
+                results.clear();
+            }
         }
 
         @Override

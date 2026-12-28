@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release version without leading v (e.g. 2.8.0-lr.1)'
+        description: 'Release version without leading v (e.g. 2.8.0-lr.2)'
         required: true
         type: string
 
@@ -89,7 +89,7 @@ jobs:
           else
             gh release create "v${VERSION}" "${MPP_FILE}" \
               --title "v${VERSION}" \
-              --notes "Morphe Patches fork release v${VERSION}: Language Reactor-style dual captions (Arabic primary + English secondary defaults), top player overlay button with live mode/opacity/position/width/size controls, and API translation support (DeepL, Gemini, OpenAI-compatible, LibreTranslate, plus free Google/Edge fallback)."
+              --notes "Morphe Patches fork release v${VERSION}: Language Reactor-style dual captions (Arabic primary + English secondary defaults), top player overlay button with 3-tab panel (Control, Style presets & colors, AI & API), 11 translation providers (free Google/Edge, MyMemory, LibreTranslate + DeepL, Gemini, OpenAI, Groq, OpenRouter, DeepSeek, Claude, custom OpenAI-compatible), 6 AI prompt styles (incl. Literal & Egyptian Arabic), custom prompt, temperature control, and live API tester."
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

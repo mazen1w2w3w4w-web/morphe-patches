@@ -1583,16 +1583,44 @@
     <!-- layout.captions.captionsPatch -->
     <string-array name="morphe_caption_translate_provider_entries">
         <item>@string/morphe_caption_translate_provider_google_edge</item>
+        <item>@string/morphe_caption_translate_provider_mymemory</item>
         <item>DeepL API</item>
-        <item>Google Gemini API</item>
+        <item>Google Gemini AI</item>
+        <item>OpenAI (ChatGPT)</item>
+        <item>@string/morphe_caption_translate_provider_groq</item>
+        <item>@string/morphe_caption_translate_provider_openrouter</item>
+        <item>DeepSeek AI</item>
+        <item>Anthropic Claude</item>
         <item>@string/morphe_caption_translate_provider_openai</item>
         <item>LibreTranslate</item>
     </string-array>
-    <string-array name="morphe_caption_translate_provider_entry_values">
+    <string-array name="morphe_caption_translate_provider_entry_values" translatable="false">
         <item>GOOGLE_EDGE</item>
+        <item>MYMEMORY</item>
         <item>DEEPL</item>
         <item>GEMINI</item>
+        <item>OPENAI</item>
+        <item>GROQ</item>
+        <item>OPENROUTER</item>
+        <item>DEEPSEEK</item>
+        <item>CLAUDE</item>
         <item>OPENAI_COMPATIBLE</item>
         <item>LIBRETRANSLATE</item>
+    </string-array>
+    <string-array name="morphe_caption_translate_style_entries">
+        <item>@string/morphe_caption_translate_style_natural</item>
+        <item>@string/morphe_caption_translate_style_literal</item>
+        <item>@string/morphe_caption_translate_style_simple_ar</item>
+        <item>@string/morphe_caption_translate_style_egyptian</item>
+        <item>@string/morphe_caption_translate_style_technical</item>
+        <item>@string/morphe_caption_translate_style_custom</item>
+    </string-array>
+    <string-array name="morphe_caption_translate_style_entry_values" translatable="false">
+        <item>NATURAL</item>
+        <item>LITERAL</item>
+        <item>SIMPLE_ARABIC</item>
+        <item>EGYPTIAN</item>
+        <item>TECHNICAL</item>
+        <item>CUSTOM</item>
     </string-array>
 </resources>

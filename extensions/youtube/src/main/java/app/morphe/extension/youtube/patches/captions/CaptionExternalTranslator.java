@@ -27,23 +27,32 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 
 import app.morphe.extension.shared.Logger;
+import app.morphe.extension.shared.requests.UrlEncoding;
 import app.morphe.extension.youtube.patches.captions.CaptionSession.Failure;
 import app.morphe.extension.youtube.settings.Settings;
 
 /**
- * Optional API-key-backed translation backends for dual captions:
- * DeepL, Google Gemini, OpenAI-compatible chat completions, and LibreTranslate.
+ * Multi-provider translation backend for dual captions:
+ * <ul>
+ *     <li>Free (no key required): MyMemory, LibreTranslate (or Google/Edge handled by {@link CaptionBlockTranslator})</li>
+ *     <li>Standard API: DeepL (free {@code :fx} and Pro)</li>
+ *     <li>AI / LLM APIs: Google Gemini, OpenAI, Groq, OpenRouter, DeepSeek, Anthropic Claude, OpenAI-compatible</li>
+ * </ul>
  *
- * <p>Never logs API keys or caption contents. All network calls must run off the main thread.
+ * <p>Never logs API keys or caption text. All network calls must run off the main thread.
  */
 final class CaptionExternalTranslator {
     private static final String DEEPL_FREE_URL = "https://api-free.deepl.com/v2/translate";
     private static final String DEEPL_PRO_URL = "https://api.deepl.com/v2/translate";
     private static final String GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/models/";
+    private static final String CLAUDE_URL = "https://api.anthropic.com/v1/messages";
+    private static final String CLAUDE_API_VERSION = "2023-06-01";
+    private static final String MYMEMORY_URL = "https://api.mymemory.translated.net/get";
+
     private static final int MAX_RESPONSE_BYTES = 256 * 1024;
     private static final int MAX_ERROR_BYTES = 1024;
     private static final int MAX_OUTPUT_CHARS = 4096;
-    private static final int MAX_BUDGET_MS = 12_000;
+    private static final int MAX_BUDGET_MS = 15_000;
     private static final long AUTH_COOLDOWN_MS = 120_000L;
     private static final long RATE_LIMIT_COOLDOWN_MS = 30_000L;
     private static final long ERROR_COOLDOWN_MS = 15_000L;
@@ -53,13 +62,25 @@ final class CaptionExternalTranslator {
             String apiKey,
             String baseUrl,
             String model,
-            boolean fallbackToFree
+            boolean fallbackToFree,
+            CaptionTranslateStyle style,
+            String customPrompt,
+            int temperaturePercent
     ) {
+        /** Convenience constructor for callers using default style and temperature. */
+        Config(CaptionTranslateProvider provider, String apiKey, String baseUrl, String model, boolean fallbackToFree) {
+            this(provider, apiKey, baseUrl, model, fallbackToFree, CaptionTranslateStyle.NATURAL, "", 10);
+        }
+
         static Config fromSettings() {
             CaptionTranslateProvider provider = Settings.CAPTION_TRANSLATE_PROVIDER.get();
             String key = Settings.CAPTION_TRANSLATE_API_KEY.get().trim();
-            if (provider == CaptionTranslateProvider.DEEPL && key.isEmpty()) {
-                key = Settings.TRANSLATE_DEEPL_API_KEY.get().trim();
+            if (key.isEmpty()) {
+                if (provider == CaptionTranslateProvider.DEEPL) {
+                    key = Settings.TRANSLATE_DEEPL_API_KEY.get().trim();
+                } else if (provider == CaptionTranslateProvider.OPENROUTER) {
+                    key = Settings.VOT_OPENROUTER_API_KEY.get().trim();
+                }
             }
             String baseUrl = Settings.CAPTION_TRANSLATE_BASE_URL.get().trim();
             if (baseUrl.isEmpty()) {
@@ -69,7 +90,21 @@ final class CaptionExternalTranslator {
             if (model.isEmpty()) {
                 model = provider.defaultModel();
             }
-            return new Config(provider, key, baseUrl, model, Settings.CAPTION_TRANSLATE_FALLBACK.get());
+            int temp = Math.max(0, Math.min(100, Settings.CAPTION_TRANSLATE_TEMPERATURE.get()));
+            return new Config(
+                    provider,
+                    key,
+                    baseUrl,
+                    model,
+                    Settings.CAPTION_TRANSLATE_FALLBACK.get(),
+                    Settings.CAPTION_TRANSLATE_STYLE.get(),
+                    Settings.CAPTION_TRANSLATE_CUSTOM_PROMPT.get().trim(),
+                    temp
+            );
+        }
+
+        double temperature() {
+            return Math.max(0, Math.min(100, temperaturePercent)) / 100.0;
         }
 
         boolean isActive() {
@@ -98,6 +133,11 @@ final class CaptionExternalTranslator {
 
     Config currentConfig() {
         return configSupplier.get();
+    }
+
+    void resetCooldown() {
+        cooldownUntil = 0;
+        lastCooldownConfigKey = "";
     }
 
     boolean isEnabledAndReady() {
@@ -131,10 +171,12 @@ final class CaptionExternalTranslator {
         }
         try {
             List<String> result = switch (config.provider()) {
+                case MYMEMORY -> callMyMemory(config, source, target, texts, deadline, active, pendingLock, pendingRegistry);
                 case DEEPL -> callDeepL(config, source, target, texts, deadline, active, pendingLock, pendingRegistry);
                 case GEMINI -> callGemini(config, source, target, texts, deadline, active, pendingLock, pendingRegistry);
-                case OPENAI_COMPATIBLE ->
+                case OPENAI, GROQ, OPENROUTER, DEEPSEEK, OPENAI_COMPATIBLE ->
                         callOpenAiCompatible(config, source, target, texts, deadline, active, pendingLock, pendingRegistry);
+                case CLAUDE -> callClaude(config, source, target, texts, deadline, active, pendingLock, pendingRegistry);
                 case LIBRETRANSLATE ->
                         callLibreTranslate(config, source, target, texts, deadline, active, pendingLock, pendingRegistry);
                 case GOOGLE_EDGE -> throw new Failure("External provider is GOOGLE_EDGE", 0, false);
@@ -171,7 +213,45 @@ final class CaptionExternalTranslator {
 
     private static String configFingerprint(Config config) {
         return config.provider().name() + "|" + config.baseUrl() + "|" + config.model() + "|"
-                + config.apiKey().hashCode();
+                + config.style().name() + "|" + config.temperaturePercent() + "|"
+                + config.customPrompt().hashCode() + "|" + config.apiKey().hashCode();
+    }
+
+    private List<String> callMyMemory(
+            Config config, String source, String target, List<String> texts,
+            long deadline, BooleanSupplier active,
+            @Nullable Object pendingLock,
+            @Nullable Map<HttpURLConnection, BooleanSupplier> pendingRegistry
+    ) throws IOException, JSONException {
+        String src = source.isEmpty() || "auto".equalsIgnoreCase(source) ? "en" : source;
+        List<String> out = new ArrayList<>(texts.size());
+        for (String text : texts) {
+            StringBuilder url = new StringBuilder(MYMEMORY_URL)
+                    .append("?q=").append(UrlEncoding.encode(text))
+                    .append("&langpair=").append(UrlEncoding.encode(src + "|" + target));
+            String optionalEmail = !config.apiKey().isEmpty() && config.apiKey().contains("@")
+                    ? config.apiKey()
+                    : (config.baseUrl().contains("@") ? config.baseUrl() : "");
+            if (!optionalEmail.isEmpty()) {
+                url.append("&de=").append(UrlEncoding.encode(optionalEmail));
+            }
+            String response = sendRequest("GET", url.toString(), null, null, null,
+                    "MyMemory", deadline, active, pendingLock, pendingRegistry);
+            JSONObject json = new JSONObject(response);
+            int respStatus = json.optInt("responseStatus", 200);
+            if (respStatus == 429) {
+                throw new Failure("MyMemory daily quota reached (429)", RATE_LIMIT_COOLDOWN_MS, true);
+            }
+            if (respStatus == 403) {
+                throw new Failure("MyMemory request denied (403)", AUTH_COOLDOWN_MS, false);
+            }
+            if (respStatus >= 400) {
+                throw new Failure("MyMemory HTTP " + respStatus, ERROR_COOLDOWN_MS, respStatus >= 500);
+            }
+            String translated = json.getJSONObject("responseData").getString("translatedText");
+            out.add(decodeEntities(translated).trim());
+        }
+        return out;
     }
 
     private List<String> callDeepL(
@@ -190,7 +270,7 @@ final class CaptionExternalTranslator {
 
         String url = config.apiKey().endsWith(":fx") ? DEEPL_FREE_URL : DEEPL_PRO_URL;
         String response = postJson(url, body.toString(),
-                "Authorization", "DeepL-Auth-Key " + config.apiKey(),
+                "Authorization", "DeepL-Auth-Key " + config.apiKey(), null,
                 "DeepL", deadline, active, pendingLock, pendingRegistry);
         JSONArray translations = new JSONObject(response).getJSONArray("translations");
         List<String> out = new ArrayList<>(translations.length());
@@ -208,20 +288,22 @@ final class CaptionExternalTranslator {
     ) throws IOException, JSONException {
         String model = sanitizeModel(config.model().isEmpty() ? config.provider().defaultModel() : config.model());
         String url = GEMINI_BASE_URL + model + ":generateContent";
-        String prompt = buildPrompt(source, target, texts);
+        String prompt = buildPrompt(source, target, texts, config);
 
         JSONObject body = new JSONObject();
+        body.put("system_instruction", new JSONObject().put("parts",
+                new JSONArray().put(new JSONObject().put("text", buildSystemPrompt(config)))));
         JSONArray contents = new JSONArray().put(
                 new JSONObject().put("parts", new JSONArray().put(new JSONObject().put("text", prompt)))
         );
         body.put("contents", contents);
         JSONObject genConfig = new JSONObject()
-                .put("temperature", 0.1)
+                .put("temperature", config.temperature())
                 .put("responseMimeType", "application/json");
         body.put("generationConfig", genConfig);
 
         String response = postJson(url, body.toString(),
-                "x-goog-api-key", config.apiKey(),
+                "x-goog-api-key", config.apiKey(), null,
                 "Gemini", deadline, active, pendingLock, pendingRegistry);
         JSONObject json = new JSONObject(response);
         JSONArray candidates = json.getJSONArray("candidates");
@@ -239,6 +321,7 @@ final class CaptionExternalTranslator {
             @Nullable Map<HttpURLConnection, BooleanSupplier> pendingRegistry
     ) throws IOException, JSONException {
         String base = config.baseUrl().trim();
+        if (base.isEmpty()) base = config.provider().defaultBaseUrl();
         while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
         String url = base.endsWith("/chat/completions") ? base : base + "/chat/completions";
         String model = config.model().isEmpty() ? config.provider().defaultModel() : config.model();
@@ -246,23 +329,61 @@ final class CaptionExternalTranslator {
         JSONArray messages = new JSONArray()
                 .put(new JSONObject()
                         .put("role", "system")
-                        .put("content", "You are a precise subtitle translator. Return ONLY a JSON array of strings matching the exact length and order of the input array. No explanations, no markdown."))
+                        .put("content", buildSystemPrompt(config)))
                 .put(new JSONObject()
                         .put("role", "user")
-                        .put("content", buildPrompt(source, target, texts)));
+                        .put("content", buildPrompt(source, target, texts, config)));
         JSONObject body = new JSONObject()
                 .put("model", model)
-                .put("temperature", 0.1)
+                .put("temperature", config.temperature())
                 .put("messages", messages);
 
+        Map<String, String> extraHeaders = config.provider() == CaptionTranslateProvider.OPENROUTER
+                ? Map.of("HTTP-Referer", "https://github.com/mazen1w2w3w4w-web/morphe-patches",
+                "X-Title", "Morphe Dual Captions")
+                : null;
+
+        String label = switch (config.provider()) {
+            case OPENAI -> "OpenAI";
+            case GROQ -> "Groq";
+            case OPENROUTER -> "OpenRouter";
+            case DEEPSEEK -> "DeepSeek";
+            default -> "OpenAI-compatible";
+        };
         String response = postJson(url, body.toString(),
-                "Authorization", "Bearer " + config.apiKey(),
-                "OpenAI-compatible", deadline, active, pendingLock, pendingRegistry);
+                "Authorization", "Bearer " + config.apiKey(), extraHeaders,
+                label, deadline, active, pendingLock, pendingRegistry);
         JSONObject json = new JSONObject(response);
         JSONArray choices = json.getJSONArray("choices");
-        if (choices.length() == 0) throw new IOException("OpenAI-compatible API returned no choices");
+        if (choices.length() == 0) throw new IOException(label + " returned no choices");
         String content = choices.getJSONObject(0).getJSONObject("message").getString("content");
         return parseJsonStringArray(content, texts.size());
+    }
+
+    private List<String> callClaude(
+            Config config, String source, String target, List<String> texts,
+            long deadline, BooleanSupplier active,
+            @Nullable Object pendingLock,
+            @Nullable Map<HttpURLConnection, BooleanSupplier> pendingRegistry
+    ) throws IOException, JSONException {
+        String model = config.model().isEmpty() ? config.provider().defaultModel() : config.model();
+        JSONObject body = new JSONObject()
+                .put("model", model)
+                .put("max_tokens", 1536)
+                .put("temperature", config.temperature())
+                .put("system", buildSystemPrompt(config))
+                .put("messages", new JSONArray().put(new JSONObject()
+                        .put("role", "user")
+                        .put("content", buildPrompt(source, target, texts, config))));
+        String response = postJson(CLAUDE_URL, body.toString(),
+                "x-api-key", config.apiKey(),
+                Map.of("anthropic-version", CLAUDE_API_VERSION),
+                "Claude", deadline, active, pendingLock, pendingRegistry);
+        JSONObject json = new JSONObject(response);
+        JSONArray content = json.getJSONArray("content");
+        if (content.length() == 0) throw new IOException("Claude returned empty content");
+        String text = content.getJSONObject(0).getString("text");
+        return parseJsonStringArray(text, texts.size());
     }
 
     private List<String> callLibreTranslate(
@@ -283,7 +404,7 @@ final class CaptionExternalTranslator {
             body.put("api_key", config.apiKey());
         }
 
-        String response = postJson(url, body.toString(), null, null,
+        String response = postJson(url, body.toString(), null, null, null,
                 "LibreTranslate", deadline, active, pendingLock, pendingRegistry);
         Object translated = new JSONObject(response).get("translatedText");
         List<String> out = new ArrayList<>(texts.size());
@@ -302,6 +423,24 @@ final class CaptionExternalTranslator {
             String body,
             @Nullable String authHeader,
             @Nullable String authValue,
+            @Nullable Map<String, String> extraHeaders,
+            String label,
+            long deadline,
+            BooleanSupplier active,
+            @Nullable Object pendingLock,
+            @Nullable Map<HttpURLConnection, BooleanSupplier> pendingRegistry
+    ) throws IOException {
+        return sendRequest("POST", url, body, authHeader, authValue, extraHeaders,
+                label, deadline, active, pendingLock, pendingRegistry);
+    }
+
+    private String sendRequest(
+            String method,
+            String url,
+            @Nullable String body,
+            @Nullable String authHeader,
+            @Nullable String authValue,
+            @Nullable Map<String, String> extraHeaders,
             String label,
             long deadline,
             BooleanSupplier active,
@@ -324,21 +463,31 @@ final class CaptionExternalTranslator {
             connection.setConnectTimeout(timeout);
             connection.setReadTimeout(timeout);
             connection.setInstanceFollowRedirects(false);
-            connection.setRequestMethod("POST");
-            connection.setDoOutput(true);
-            connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+            connection.setRequestMethod(method);
             if (authHeader != null && authValue != null) {
                 connection.setRequestProperty(authHeader, authValue);
             }
-            byte[] payload = body.getBytes(StandardCharsets.UTF_8);
-            connection.setFixedLengthStreamingMode(payload.length);
-            checkActive(active);
-            connection.connect();
-            checkActive(active);
-            connection.setReadTimeout(remaining(deadline));
-            try (OutputStream stream = connection.getOutputStream()) {
+            if (extraHeaders != null) {
+                for (Map.Entry<String, String> entry : extraHeaders.entrySet()) {
+                    connection.setRequestProperty(entry.getKey(), entry.getValue());
+                }
+            }
+            if (body != null) {
+                connection.setDoOutput(true);
+                connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+                byte[] payload = body.getBytes(StandardCharsets.UTF_8);
+                connection.setFixedLengthStreamingMode(payload.length);
                 checkActive(active);
-                stream.write(payload);
+                connection.connect();
+                checkActive(active);
+                connection.setReadTimeout(remaining(deadline));
+                try (OutputStream stream = connection.getOutputStream()) {
+                    checkActive(active);
+                    stream.write(payload);
+                }
+            } else {
+                checkActive(active);
+                connection.connect();
             }
             connection.setReadTimeout(remaining(deadline));
             int status = connection.getResponseCode();
@@ -424,14 +573,20 @@ final class CaptionExternalTranslator {
         return (int) Math.min(MAX_BUDGET_MS, left);
     }
 
-    private static String buildPrompt(String source, String target, List<String> texts) {
+    private static String buildSystemPrompt(Config config) {
+        return "You are a precise video subtitle translator for language learners. "
+                + config.style().instruction(config.customPrompt())
+                + " Return ONLY a valid JSON array of translated strings matching the exact length and order of the input array. No explanations, no markdown.";
+    }
+
+    private static String buildPrompt(String source, String target, List<String> texts, Config config) {
         JSONArray input = new JSONArray();
         for (String text : texts) input.put(text);
         String src = source.isEmpty() ? "auto" : source;
-        return "Translate each subtitle string in this JSON array from language '" + src
+        return "Translate each subtitle string from language '" + src
                 + "' to language '" + target
-                + "'. Keep meaning natural and concise for video subtitles. "
-                + "Return ONLY a JSON array with exactly " + texts.size() + " strings in the same order.\n"
+                + "'. Style rule: " + config.style().instruction(config.customPrompt())
+                + " Return ONLY a JSON array with exactly " + texts.size() + " strings in the same order.\n"
                 + input;
     }
 
@@ -471,6 +626,11 @@ final class CaptionExternalTranslator {
             throw new Failure("Invalid model name", AUTH_COOLDOWN_MS, false);
         }
         return clean;
+    }
+
+    private static String decodeEntities(String text) {
+        return text.replace("&lt;", "<").replace("&gt;", ">")
+                .replace("&quot;", "\"").replace("&#39;", "'").replace("&amp;", "&");
     }
 
     private static void validateOutput(@Nullable String value) throws IOException {

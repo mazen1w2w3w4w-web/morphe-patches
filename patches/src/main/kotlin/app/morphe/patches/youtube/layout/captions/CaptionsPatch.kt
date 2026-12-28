@@ -21,6 +21,7 @@ import app.morphe.patches.shared.misc.settings.preference.PreferenceScreenPrefer
 import app.morphe.patches.shared.misc.settings.preference.SwitchPreference
 import app.morphe.patches.shared.misc.settings.preference.TextPreference
 import app.morphe.patches.shared.misc.settings.preference.screenInfoPreferenceCategory
+import app.morphe.patches.shared.misc.settings.preference.seekBarPreference
 import app.morphe.patches.shared.misc.textcomponent.lithoSpannableStringPatch
 import app.morphe.patches.youtube.layout.buttons.overlay.addPlayerOverlayPreferences
 import app.morphe.patches.youtube.layout.buttons.overlay.playerOverlayButtonsSettingsPatch
@@ -46,9 +47,9 @@ internal val settingsMenuCaptionGroup = mutableSetOf<BasePreference>()
 val captionsPatch = patch(
     name = "Captions",
     description = "Adds Language Reactor-style dual captions (Arabic primary + English secondary by default), " +
-            "a top player overlay button with live opacity/position/size/mode controls, custom translation APIs " +
-            "(DeepL, Gemini, OpenAI-compatible, LibreTranslate, plus free Google/Edge fallback), " +
-            "stable blocks, picture-in-picture captions, and transcript copy/search. " +
+            "a top player overlay button with 3-tab controls (Control, Style presets, AI & API), " +
+            "11 translation providers (free Google/Edge, MyMemory, LibreTranslate, plus DeepL, Gemini, OpenAI, Groq, OpenRouter, DeepSeek, Claude, and custom OpenAI-compatible APIs), " +
+            "AI prompt styles (including Literal & Egyptian Arabic), stable blocks, picture-in-picture captions, and transcript copy/search. " +
             "Stable blocks and bilingual captions work with YouTube 21.15 and newer, on Android 10 and newer.",
 ) {
     dependsOn(
@@ -134,6 +135,18 @@ val captionsPatch = patch(
                 titleKey = "morphe_caption_translate_model_title",
                 summaryKey = "morphe_caption_translate_model_summary",
             ),
+            ListPreference(
+                "morphe_caption_translate_style",
+                titleKey = "morphe_caption_translate_style_title",
+                entriesKey = "morphe_caption_translate_style_entries",
+                entryValuesKey = "morphe_caption_translate_style_entry_values",
+            ),
+            TextPreference(
+                "morphe_caption_translate_custom_prompt",
+                titleKey = "morphe_caption_translate_custom_prompt_title",
+                summaryKey = "morphe_caption_translate_custom_prompt_summary",
+            ),
+            seekBarPreference("morphe_caption_translate_temperature", selectable = true),
             SwitchPreference(
                 "morphe_caption_translate_fallback",
                 titleKey = "morphe_caption_translate_fallback_title",

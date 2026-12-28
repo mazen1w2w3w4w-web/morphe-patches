@@ -68,6 +68,7 @@ import app.morphe.extension.youtube.patches.ChangePipActionsPatch.PipAction;
 import app.morphe.extension.youtube.patches.ChangeStartPagePatch.StartPage;
 import app.morphe.extension.youtube.patches.ChatTranslator.TranslationProvider;
 import app.morphe.extension.youtube.patches.captions.CaptionTranslateProvider;
+import app.morphe.extension.youtube.patches.captions.CaptionTranslateStyle;
 import app.morphe.extension.youtube.patches.ClassicSubscriptionsLayoutPatch;
 import app.morphe.extension.youtube.patches.CustomSeekbarThumbPatch.ThumbScaleType;
 import app.morphe.extension.youtube.patches.DisableContinueWatchingPromptPatch.ContinueWatchingPromptMode;
@@ -755,6 +756,15 @@ public class Settings extends SharedYouTubeSettings {
                     parentNot(CAPTION_TRANSLATE_PROVIDER, CaptionTranslateProvider.GOOGLE_EDGE));
     public static final BooleanSetting CAPTION_TRANSLATE_FALLBACK =
             new BooleanSetting("morphe_caption_translate_fallback", TRUE,
+                    parentNot(CAPTION_TRANSLATE_PROVIDER, CaptionTranslateProvider.GOOGLE_EDGE));
+    public static final EnumSetting<CaptionTranslateStyle> CAPTION_TRANSLATE_STYLE =
+            new EnumSetting<>("morphe_caption_translate_style", CaptionTranslateStyle.NATURAL,
+                    parentNot(CAPTION_TRANSLATE_PROVIDER, CaptionTranslateProvider.GOOGLE_EDGE));
+    public static final StringSetting CAPTION_TRANSLATE_CUSTOM_PROMPT =
+            new StringSetting("morphe_caption_translate_custom_prompt", "",
+                    parent(CAPTION_TRANSLATE_STYLE, CaptionTranslateStyle.CUSTOM));
+    public static final IntegerSetting CAPTION_TRANSLATE_TEMPERATURE =
+            new IntegerSetting("morphe_caption_translate_temperature", 10,
                     parentNot(CAPTION_TRANSLATE_PROVIDER, CaptionTranslateProvider.GOOGLE_EDGE));
     public static final IntegerSetting CAPTION_SCALE = new IntegerSetting("morphe_caption_scale", 100, true);
     // Retain the old key for settings backups. Its dp value cannot be mapped to a viewport percentage.
@@ -1913,6 +1923,8 @@ public class Settings extends SharedYouTubeSettings {
                 50, 100, 1, "%"));
         SeekBarPreference.register(new SeekBarConfig(BILINGUAL_CAPTION_POSITION,
                 -1, 100, 1, "%", 1, StringRef.sf("morphe_caption_position_automatic"), null));
+        SeekBarPreference.register(new SeekBarConfig(CAPTION_TRANSLATE_TEMPERATURE,
+                0, 100, 5, "%"));
         SeekBarPreference.register(new SeekBarConfig(SWIPE_ZONE_WIDTH,
                 5, 50, 1, "%"));
         SeekBarPreference.register(new SeekBarConfig(SWIPE_OVERLAY_OPACITY,
