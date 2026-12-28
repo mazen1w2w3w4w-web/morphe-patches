@@ -1348,7 +1348,9 @@ public final class CaptionTracks {
     private static Delivery resolveDelivery(InstalledSelection selection) {
         var track = selection.descriptor;
         var manager = selection.owner.catalog.manager.get();
-        final boolean forceDual = Settings.DUAL_CAPTIONS_ENABLED.get() && Settings.FORCE_DUAL_TRANSLATION.get();
+        final boolean forceDual = Settings.YOUR_MODS_CAPTIONS_ENABLED.get()
+                && Settings.DUAL_CAPTIONS_ENABLED.get()
+                && Settings.FORCE_DUAL_TRANSLATION.get();
         String preference = Settings.SECONDARY_CAPTION_LANGUAGE.get();
         String secondary = secondaryLanguage(track.video, preference, manager);
         if (secondary == null && forceDual) {

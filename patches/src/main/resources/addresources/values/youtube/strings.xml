@@ -3429,4 +3429,10 @@ Tap here to open OpenRouter.ai"</string>
     <string name="morphe_usage_reset_btn">Reset</string>
     <string name="morphe_usage_reset_confirm">Clear all recorded Wi-Fi and mobile data statistics?</string>
     <string name="morphe_usage_reset_done">Usage counters reset</string>
+    <string name="morphe_your_mods_captions_enabled_title">Enable my Dual Captions mods</string>
+    <string name="morphe_your_mods_captions_enabled_summary">Turn off to disable all custom dual captions, button, word popup, Shorts unification, and animations at once</string>
+    <string name="morphe_disable_all_mods_title">Turn off all my custom mods</string>
+    <string name="morphe_disable_all_mods_summary">Instantly disables custom captions, animations, codec overrides, and usage tracking</string>
+    <string name="morphe_disable_all_mods_confirm">Disable all custom Your Mods features and return to stock Morphe behavior?</string>
+    <string name="morphe_disable_all_mods_done">All custom mods turned off — restart YouTube to apply fully</string>
 </resources>

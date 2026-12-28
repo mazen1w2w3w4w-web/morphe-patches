@@ -3214,4 +3214,10 @@ Mistral Nemo هو الخيار الأرخص، بينما توفر Gemma 4 أعل
   <string name="morphe_usage_reset_btn">تصفير</string>
   <string name="morphe_usage_reset_confirm">هل تريد مسح جميع إحصائيات الواي فاي وباقة الموبايل؟</string>
   <string name="morphe_usage_reset_done">تم تصفير عدّادات الاستهلاك</string>
+  <string name="morphe_your_mods_captions_enabled_title">تفعيل تعديلات الترجمة بتاعتي</string>
+  <string name="morphe_your_mods_captions_enabled_summary">أوقفه لتعطيل الترجمة المزدوجة والزر وترجمة الكلمة وتوحيد الشورتس والأنيميشن كلها دفعة واحدة</string>
+  <string name="morphe_disable_all_mods_title">إيقاف كل تعديلاتي مرة واحدة</string>
+  <string name="morphe_disable_all_mods_summary">يوقف كل إضافات الترجمة والأنيميشن والكودك وحساب الاستهلاك ويرجع للسلوك الافتراضي</string>
+  <string name="morphe_disable_all_mods_confirm">هل تريد إيقاف جميع تعديلاتك المخصصة والرجوع لسلوك Morphe الافتراضي؟</string>
+  <string name="morphe_disable_all_mods_done">تم إيقاف كل تعديلاتك — أعد تشغيل YouTube لتطبيق التغيير بالكامل</string>
 </resources>

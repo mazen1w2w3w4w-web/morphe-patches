@@ -75,7 +75,7 @@ public final class DualCaptionOverlay extends ViewGroup {
 
     private static void installWordTapListener(View host) {
         host.setOnTouchListener((v, event) -> {
-            if (!Settings.CAPTION_WORD_TAP_ENABLED.get()) return false;
+            if (!Settings.YOUR_MODS_CAPTIONS_ENABLED.get() || !Settings.CAPTION_WORD_TAP_ENABLED.get()) return false;
             DualCaptionOverlay layer = get(v);
             if (layer == null || !layer.active || layer.getVisibility() != VISIBLE) return false;
             if (event.getActionMasked() != MotionEvent.ACTION_DOWN

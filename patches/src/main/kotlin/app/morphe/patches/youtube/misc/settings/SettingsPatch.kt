@@ -491,38 +491,23 @@ object PreferenceScreen : BasePreferenceScreen(
         key = "morphe_your_mods_codecs_screen",
         titleKey = "morphe_your_mods_codecs_title",
         summaryKey = "morphe_your_mods_codecs_summary",
-        icon = "@drawable/morphe_settings_screen_video",
-        iconBold = "@drawable/morphe_settings_screen_video_bold",
-        layout = "@layout/preference_with_icon",
         sorting = Sorting.UNSORTED,
         parent = YOUR_MODS_SCREEN
     )
-    val YOUR_MODS_CAPTIONS = object : Screen(
+    val YOUR_MODS_CAPTIONS = Screen(
         key = "morphe_your_mods_captions_screen",
         titleKey = "morphe_your_mods_captions_title",
         summaryKey = "morphe_your_mods_captions_summary",
-        icon = "@drawable/yt_outline_closed_caption_vd_theme_24",
-        layout = "@layout/preference_with_icon",
         sorting = Sorting.UNSORTED,
         parent = YOUR_MODS_SCREEN
-    ) {
-        override val iconBold: String
-            get() = if (is_20_31_or_greater) "@drawable/yt_outline_experimental_closed_captions_vd_theme_24"
-            else "@drawable/yt_outline_closed_caption_vd_theme_24"
-    }
-    val YOUR_MODS_USAGE = object : Screen(
+    )
+    val YOUR_MODS_USAGE = Screen(
         key = "morphe_your_mods_usage_screen",
         titleKey = "morphe_your_mods_usage_title",
         summaryKey = "morphe_your_mods_usage_summary",
-        icon = "@drawable/yt_outline_info_circle_vd_theme_24",
-        layout = "@layout/preference_with_icon",
         sorting = Sorting.UNSORTED,
         parent = YOUR_MODS_SCREEN
-    ) {
-        override val iconBold: String
-            get() = if (is_20_31_or_greater) "@drawable/yt_outline_experimental_info_circle_vd_theme_24"
-            else "@drawable/yt_outline_info_circle_vd_theme_24"
-    }
+    )
 
     val CODECS = rootScreen(
         key = "morphe_codecs_screen",

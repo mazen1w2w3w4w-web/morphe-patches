@@ -795,6 +795,8 @@ public class Settings extends SharedYouTubeSettings {
             new IntegerSetting("morphe_caption_word_popup_scale", 100);
     public static final IntegerSetting CAPTION_WORD_POPUP_OPACITY =
             new IntegerSetting("morphe_caption_word_popup_opacity", 94);
+    public static final BooleanSetting YOUR_MODS_CAPTIONS_ENABLED =
+            new BooleanSetting("morphe_your_mods_captions_enabled", TRUE);
     public static final BooleanSetting UNIFIED_SHORTS_CAPTIONS =
             new BooleanSetting("morphe_unified_shorts_captions", TRUE);
     public static final EnumSetting<app.morphe.extension.youtube.patches.captions.CaptionAnimationStyle> CAPTION_ANIM_STYLE =

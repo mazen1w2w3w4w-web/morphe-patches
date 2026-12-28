@@ -113,11 +113,18 @@ val captionsPatch = patch(
             preferences = entries,
             dependency = enabledKey,
         )
-        fun modsCategory(key: String, entries: Set<BasePreference>, titleKey: String = "${key}_title") = PreferenceCategory(
+        val modsCaptionsEnabledKey = "morphe_your_mods_captions_enabled"
+        fun modsCategory(
+            key: String,
+            entries: Set<BasePreference>,
+            titleKey: String = "${key}_title",
+            dependency: String? = null,
+        ) = PreferenceCategory(
             key = key,
             titleKey = titleKey,
             sorting = PreferenceScreenPreference.Sorting.UNSORTED,
             preferences = entries,
+            dependency = dependency,
         )
 
         val visibility = take("morphe_auto_captions_style", "morphe_caption_known_audio_languages")
@@ -217,12 +224,13 @@ val captionsPatch = patch(
             modPref("morphe_caption_clear_cache_btn", "CaptionClearCachePreference", summary = false),
         )
 
-        // Populate Your Mods -> Dual Captions (Page 2)
+        // Populate Your Mods -> Dual Captions (Page 2) with master disable switch at top
         PreferenceScreen.YOUR_MODS_CAPTIONS.addPreferences(
-            modsCategory("morphe_your_mods_captions_unified", unifiedControls),
-            modsCategory("morphe_your_mods_captions_anim", animationsCat),
-            modsCategory("morphe_your_mods_captions_ai", translationApi),
-            modsCategory("morphe_your_mods_captions_words", wordLookupCat),
+            SwitchPreference(modsCaptionsEnabledKey, summary = true),
+            modsCategory("morphe_your_mods_captions_unified", unifiedControls, dependency = modsCaptionsEnabledKey),
+            modsCategory("morphe_your_mods_captions_anim", animationsCat, dependency = modsCaptionsEnabledKey),
+            modsCategory("morphe_your_mods_captions_ai", translationApi, dependency = modsCaptionsEnabledKey),
+            modsCategory("morphe_your_mods_captions_words", wordLookupCat, dependency = modsCaptionsEnabledKey),
         )
 
         // Populate Your Mods -> Data Usage ("استهلاكك", Page 3)
@@ -246,6 +254,11 @@ val captionsPatch = patch(
                     modPref("morphe_usage_reset_pref", "DataUsageResetPreference"),
                 ),
             ),
+        )
+
+        // One-tap disable-all row directly on Your Mods screen
+        PreferenceScreen.YOUR_MODS_SCREEN.addPreferences(
+            modPref("morphe_disable_all_mods", "DisableAllModsPreference"),
         )
 
         val presentation = take(

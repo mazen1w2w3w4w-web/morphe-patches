@@ -23,7 +23,7 @@ public final class CaptionAnimator {
 
     /** Animates a caption text row when its text changes or first becomes visible. */
     public static void animateCaption(View view) {
-        if (view == null || !Settings.CAPTION_ANIM_ON_CHANGE.get()) return;
+        if (view == null || !Settings.YOUR_MODS_CAPTIONS_ENABLED.get() || !Settings.CAPTION_ANIM_ON_CHANGE.get()) return;
         CaptionAnimationStyle style = Settings.CAPTION_ANIM_STYLE.get();
         if (style == CaptionAnimationStyle.NONE) {
             reset(view);
@@ -90,7 +90,7 @@ public final class CaptionAnimator {
 
     /** Soft spring entrance for dialogs (word popup / quick control panel). */
     public static void animateDialogEnter(View root, boolean isWordPopup) {
-        if (root == null) return;
+        if (root == null || !Settings.YOUR_MODS_CAPTIONS_ENABLED.get()) return;
         boolean enabled = isWordPopup
                 ? Settings.CAPTION_ANIM_WORD_PULSE.get()
                 : Settings.CAPTION_ANIM_PANEL_SPRING.get();
@@ -113,7 +113,7 @@ public final class CaptionAnimator {
 
     /** Quick subtle tap feedback pulse on mode chips / word buttons. */
     public static void pulseView(View view) {
-        if (view == null || !Settings.CAPTION_ANIM_WORD_PULSE.get()) return;
+        if (view == null || !Settings.YOUR_MODS_CAPTIONS_ENABLED.get() || !Settings.CAPTION_ANIM_WORD_PULSE.get()) return;
         view.animate().cancel();
         view.setScaleX(0.94f);
         view.setScaleY(0.94f);

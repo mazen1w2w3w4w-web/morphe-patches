@@ -103,7 +103,7 @@ public final class CaptionWordTranslator {
             String override = Settings.CAPTION_WORD_AI_PROVIDER.get().trim();
             CaptionTranslateProvider mainProvider = Settings.CAPTION_TRANSLATE_PROVIDER.get();
             CaptionTranslateProvider provider = mainProvider;
-            if (!override.isEmpty()) {
+            if (!override.isEmpty() && !"SAME".equalsIgnoreCase(override)) {
                 try {
                     provider = CaptionTranslateProvider.valueOf(override.toUpperCase(Locale.ROOT));
                 } catch (IllegalArgumentException ignored) {

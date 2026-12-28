@@ -41,7 +41,7 @@ public final class DualCaptionsButton {
             ImageView button = PlayerTopButtons.add(
                     controlsView,
                     PlayerButton.DUAL_CAPTIONS,
-                    Settings.DUAL_CAPTIONS_BUTTON::get,
+                    () -> Settings.YOUR_MODS_CAPTIONS_ENABLED.get() && Settings.DUAL_CAPTIONS_BUTTON.get(),
                     view -> {
                         DualCaptionsPanel.show(view.getContext());
                         refreshState();
