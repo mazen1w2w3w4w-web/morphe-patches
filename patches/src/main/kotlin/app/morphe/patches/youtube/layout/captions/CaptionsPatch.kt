@@ -152,6 +152,33 @@ val captionsPatch = patch(
                 titleKey = "morphe_caption_translate_fallback_title",
                 summary = true,
             ),
+            SwitchPreference(
+                "morphe_force_dual_translation",
+                titleKey = "morphe_force_dual_translation_title",
+                summary = true,
+            ),
+            SwitchPreference(
+                "morphe_caption_word_tap_enabled",
+                titleKey = "morphe_word_tap_enabled_title",
+            ),
+            SwitchPreference(
+                "morphe_caption_word_auto_pause",
+                titleKey = "morphe_word_auto_pause_title",
+            ),
+            SwitchPreference(
+                "morphe_caption_word_use_ai",
+                titleKey = "morphe_word_use_ai_title",
+            ),
+            TextPreference(
+                "morphe_caption_word_ai_api_key",
+                titleKey = "morphe_word_ai_key_title",
+                summaryKey = "morphe_word_ai_key_summary",
+            ),
+            TextPreference(
+                "morphe_caption_word_ai_prompt",
+                titleKey = "morphe_word_ai_prompt_title",
+                summaryKey = "morphe_word_ai_prompt_summary",
+            ),
         )
         val presentation = take(
             "morphe_caption_appearance_editor",

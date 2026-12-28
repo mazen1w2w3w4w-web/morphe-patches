@@ -12,6 +12,7 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.text.StaticLayout;
 import android.text.TextPaint;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.accessibility.CaptioningManager.CaptionStyle;
@@ -25,6 +26,7 @@ import java.util.WeakHashMap;
 import app.morphe.extension.shared.Logger;
 import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.ui.Dim;
+import app.morphe.extension.youtube.settings.Settings;
 
 /**
  * Overlay of the caption window that shows both languages of bilingual captions.
@@ -33,6 +35,16 @@ import app.morphe.extension.shared.ui.Dim;
 @SuppressWarnings("unused")
 public final class DualCaptionOverlay extends ViewGroup {
     private static final Map<View, WeakReference<DualCaptionOverlay>> layers = new WeakHashMap<>();
+    private static volatile String latestPrimaryText = "";
+    private static volatile String latestSecondaryText = "";
+    private static volatile String latestPrimaryLang = "ar";
+    private static volatile String latestSecondaryLang = "en";
+
+    public record LiveCue(String primaryText, String primaryLang, String secondaryText, String secondaryLang) {}
+
+    public static LiveCue latestCue() {
+        return new LiveCue(latestPrimaryText, latestPrimaryLang, latestSecondaryText, latestSecondaryLang);
+    }
 
     /** Space between the languages, as a fraction of the text size. */
     static final float LANGUAGE_MARGIN_TEXT_SIZE = .28f;
@@ -61,6 +73,48 @@ public final class DualCaptionOverlay extends ViewGroup {
         return reference == null ? null : reference.get();
     }
 
+    private static void installWordTapListener(View host) {
+        host.setOnTouchListener((v, event) -> {
+            if (!Settings.CAPTION_WORD_TAP_ENABLED.get()) return false;
+            DualCaptionOverlay layer = get(v);
+            if (layer == null || !layer.active || layer.getVisibility() != VISIBLE) return false;
+            if (event.getActionMasked() != MotionEvent.ACTION_DOWN
+                    && event.getActionMasked() != MotionEvent.ACTION_UP) return false;
+            String hit = layer.findWordAtHostPoint(event.getX(), event.getY());
+            if (hit == null) return false;
+            if (event.getActionMasked() == MotionEvent.ACTION_UP) {
+                layer.openWordLookupAtHostPoint(v.getContext(), event.getX(), event.getY());
+            }
+            return true;
+        });
+    }
+
+    @Nullable
+    private String findWordAtHostPoint(float hostX, float hostY) {
+        float lx = hostX - getLeft();
+        float ly = hostY - getTop();
+        String w = primary.getVisibility() == VISIBLE ? primary.wordAt(lx - primary.getLeft(), ly - primary.getTop()) : null;
+        if (w != null) return w;
+        return secondary.getVisibility() == VISIBLE ? secondary.wordAt(lx - secondary.getLeft(), ly - secondary.getTop()) : null;
+    }
+
+    private void openWordLookupAtHostPoint(Context context, float hostX, float hostY) {
+        float lx = hostX - getLeft();
+        float ly = hostY - getTop();
+        CaptionSession owner = session.get();
+        String pLang = owner == null ? latestPrimaryLang : owner.primaryLanguage;
+        String sLang = owner == null || owner.secondaryLanguage == null ? latestSecondaryLang : owner.secondaryLanguage;
+        String pWord = primary.getVisibility() == VISIBLE ? primary.wordAt(lx - primary.getLeft(), ly - primary.getTop()) : null;
+        if (pWord != null) {
+            CaptionWordLookupDialog.show(context, pWord, primary.text, pLang, sLang);
+            return;
+        }
+        String sWord = secondary.getVisibility() == VISIBLE ? secondary.wordAt(lx - secondary.getLeft(), ly - secondary.getTop()) : null;
+        if (sWord != null) {
+            CaptionWordLookupDialog.show(context, sWord, secondary.text, sLang, pLang);
+        }
+    }
+
     static void begin(View view) {
         DualCaptionOverlay layer = get(view);
         if (layer == null) return;
@@ -78,12 +132,17 @@ public final class DualCaptionOverlay extends ViewGroup {
         String first = lanes.primary(), second = lanes.secondary();
         if (!(view instanceof ViewGroup group) || !(view instanceof StableCaptionBlocks.Window window)
                 || first.isEmpty() && second.isEmpty()) return;
+        latestPrimaryText = first;
+        latestSecondaryText = second;
+        latestPrimaryLang = session.primaryLanguage;
+        latestSecondaryLang = session.secondaryLanguage == null ? "en" : session.secondaryLanguage;
         final int width = CaptionViewportPolicy.overlayWidth(textWidth, contentWidth, CaptionTextRow.PADDING * 2);
         DualCaptionOverlay layer = get(view);
         if (layer == null) {
             layer = new DualCaptionOverlay(view.getContext());
             layers.put(view, new WeakReference<>(layer));
             group.getOverlay().add(layer);
+            installWordTapListener(view);
         }
         final boolean newSession = layer.session.get() != session;
         var previous = layer.lanes;

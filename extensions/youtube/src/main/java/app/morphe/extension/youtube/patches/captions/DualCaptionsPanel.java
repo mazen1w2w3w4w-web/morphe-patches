@@ -425,6 +425,103 @@ public final class DualCaptionsPanel {
             addWeighted(quickPosRow, chip, Dim.dp(1), Dim.dp(1));
         }
         body.addView(quickPosRow);
+
+        // Force Dual Translation + Word Tap Study Card
+        body.addView(spacer(context, 10));
+        body.addView(makeSectionLabel(context, str("morphe_word_panel_section_title")));
+        LinearLayout wordCard = makeCard(context);
+
+        Switch forceDualSwitch = new Switch(context);
+        forceDualSwitch.setText(str("morphe_force_dual_translation_title"));
+        forceDualSwitch.setTextColor(TEXT_PRIMARY);
+        forceDualSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        forceDualSwitch.setChecked(Settings.FORCE_DUAL_TRANSLATION.get());
+        forceDualSwitch.setOnCheckedChangeListener((btn, checked) -> {
+            Settings.FORCE_DUAL_TRANSLATION.save(checked);
+            CaptionTracks.resetCaptionTranslator();
+        });
+        wordCard.addView(forceDualSwitch);
+
+        Switch wordTapSwitch = new Switch(context);
+        wordTapSwitch.setText(str("morphe_word_tap_enabled_title"));
+        wordTapSwitch.setTextColor(TEXT_PRIMARY);
+        wordTapSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        wordTapSwitch.setChecked(Settings.CAPTION_WORD_TAP_ENABLED.get());
+        wordTapSwitch.setPadding(0, Dim.dp(4), 0, 0);
+        wordTapSwitch.setOnCheckedChangeListener((btn, checked) -> Settings.CAPTION_WORD_TAP_ENABLED.save(checked));
+        wordCard.addView(wordTapSwitch);
+
+        Switch autoPauseSwitch = new Switch(context);
+        autoPauseSwitch.setText(str("morphe_word_auto_pause_title"));
+        autoPauseSwitch.setTextColor(TEXT_PRIMARY);
+        autoPauseSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        autoPauseSwitch.setChecked(Settings.CAPTION_WORD_AUTO_PAUSE.get());
+        autoPauseSwitch.setPadding(0, Dim.dp(4), 0, Dim.dp(6));
+        autoPauseSwitch.setOnCheckedChangeListener((btn, checked) -> Settings.CAPTION_WORD_AUTO_PAUSE.save(checked));
+        wordCard.addView(autoPauseSwitch);
+
+        // Live tappable words from current visible caption frame
+        DualCaptionOverlay.LiveCue cue = DualCaptionOverlay.latestCue();
+        String activeSentence = !cue.secondaryText().isEmpty() ? cue.secondaryText() : cue.primaryText();
+        String activeLang = !cue.secondaryText().isEmpty() ? cue.secondaryLang() : cue.primaryLang();
+        String replyLang = !cue.secondaryText().isEmpty() ? cue.primaryLang() : cue.secondaryLang();
+        if (!activeSentence.isEmpty()) {
+            wordCard.addView(makeHint(context, str("morphe_word_current_cue_hint"), ACCENT));
+            HorizontalScrollView wordScroll = new HorizontalScrollView(context);
+            wordScroll.setHorizontalScrollBarEnabled(false);
+            LinearLayout chipsRow = new LinearLayout(context);
+            chipsRow.setOrientation(LinearLayout.HORIZONTAL);
+            chipsRow.setPadding(0, Dim.dp(5), 0, Dim.dp(6));
+            String[] tokens = activeSentence.split("\\s+");
+            int added = 0;
+            for (String tok : tokens) {
+                String clean = CaptionWordLookupDialog.cleanWord(tok);
+                if (clean.isEmpty() || added >= 24) continue;
+                TextView wChip = makePillButton(context, clean, false);
+                wChip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+                wChip.setPadding(Dim.dp(9), Dim.dp(6), Dim.dp(9), Dim.dp(6));
+                LinearLayout.LayoutParams wp = new LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+                wp.setMargins(0, 0, Dim.dp(5), 0);
+                wChip.setOnClickListener(v -> CaptionWordLookupDialog.show(context, clean, activeSentence, activeLang, replyLang));
+                chipsRow.addView(wChip, wp);
+                added++;
+            }
+            wordScroll.addView(chipsRow);
+            wordCard.addView(wordScroll);
+        }
+
+        // Manual quick word lookup bar
+        LinearLayout lookupRow = new LinearLayout(context);
+        lookupRow.setOrientation(LinearLayout.HORIZONTAL);
+        lookupRow.setGravity(Gravity.CENTER_VERTICAL);
+        EditText manualWord = makeInput(context, str("morphe_word_lookup_hint"), false);
+        TextView lookupBtn = makePillButton(context, "🔍", true);
+        lookupBtn.setPadding(Dim.dp(12), Dim.dp(10), Dim.dp(12), Dim.dp(10));
+        lookupBtn.setOnClickListener(v -> {
+            String typed = manualWord.getText().toString().trim();
+            if (!typed.isEmpty()) {
+                CaptionWordLookupDialog.show(context, typed,
+                        activeSentence.isEmpty() ? typed : activeSentence,
+                        activeLang.isEmpty() ? "en" : activeLang,
+                        "ar");
+            }
+        });
+        addWeighted(lookupRow, manualWord, 0, Dim.dp(5));
+        lookupRow.addView(lookupBtn);
+        wordCard.addView(lookupRow);
+
+        TextView savedWordsBtn = makePillButton(context,
+                "★ " + str("morphe_word_saved_btn") + " (" + CaptionVocabularyStore.count() + ")", false);
+        savedWordsBtn.setGravity(Gravity.CENTER);
+        savedWordsBtn.setPadding(Dim.dp(10), Dim.dp(9), Dim.dp(10), Dim.dp(9));
+        LinearLayout.LayoutParams swp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        swp.setMargins(0, Dim.dp(7), 0, 0);
+        savedWordsBtn.setOnClickListener(v -> CaptionWordLookupDialog.showSavedWords(context));
+        wordCard.addView(savedWordsBtn, swp);
+
+        body.addView(wordCard);
         return body;
     }
 
@@ -550,6 +647,14 @@ public final class DualCaptionsPanel {
                     CaptionTracks.refreshCaptionAppearance();
                 }));
 
+        int popupScale = Math.max(70, Math.min(180, Settings.CAPTION_WORD_POPUP_SCALE.get()));
+        sliderCard.addView(makeSliderRow(context, str("morphe_word_popup_scale_title"),
+                70, 180, 10, popupScale, v -> v + "%", Settings.CAPTION_WORD_POPUP_SCALE::save));
+
+        int popupOpacity = Math.max(50, Math.min(100, Settings.CAPTION_WORD_POPUP_OPACITY.get()));
+        sliderCard.addView(makeSliderRow(context, str("morphe_word_popup_opacity_title"),
+                50, 100, 5, popupOpacity, v -> v + "%", Settings.CAPTION_WORD_POPUP_OPACITY::save));
+
         body.addView(sliderCard);
 
         // Actions
@@ -577,6 +682,8 @@ public final class DualCaptionsPanel {
             Settings.BILINGUAL_CAPTION_WIDTH_MODE.save(-1);
             Settings.CAPTION_WIDTH_MODE.save(-1);
             Settings.BILINGUAL_CAPTION_GAP.save(-1);
+            Settings.CAPTION_WORD_POPUP_SCALE.save(100);
+            Settings.CAPTION_WORD_POPUP_OPACITY.save(94);
             CaptionTracks.refreshCaptionAppearance();
             Utils.showToastShort(str("morphe_dual_captions_reset_toast"));
             rebuildStyle.run();
@@ -795,10 +902,158 @@ public final class DualCaptionsPanel {
         fallbackSwitch.setPadding(0, Dim.dp(6), 0, Dim.dp(6));
         body.addView(fallbackSwitch);
 
+        // Word Lookup AI & Custom Prompt Card
+        body.addView(spacer(context, 10));
+        body.addView(makeSectionLabel(context, str("morphe_word_ai_section_title")));
+        LinearLayout wordAiCard = makeCard(context);
+
+        Switch wordUseAiSwitch = new Switch(context);
+        wordUseAiSwitch.setText(str("morphe_word_use_ai_title"));
+        wordUseAiSwitch.setTextColor(TEXT_PRIMARY);
+        wordUseAiSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
+        wordUseAiSwitch.setChecked(Settings.CAPTION_WORD_USE_AI.get());
+        wordAiCard.addView(wordUseAiSwitch);
+
+        String[] wordProviderOpts = {"", "GEMINI", "CLAUDE", "OPENAI", "GROQ", "OPENROUTER", "DEEPSEEK", "OPENAI_COMPATIBLE"};
+        String[] wordProviderLabels = {
+                str("morphe_word_ai_same_provider"), "Gemini", "Claude", "ChatGPT", "Groq", "OpenRouter", "DeepSeek", "Custom"
+        };
+        String[] selectedWordProvider = {Settings.CAPTION_WORD_AI_PROVIDER.get().trim().toUpperCase(Locale.ROOT)};
+        HorizontalScrollView wpScroll = new HorizontalScrollView(context);
+        wpScroll.setHorizontalScrollBarEnabled(false);
+        LinearLayout wpRow = new LinearLayout(context);
+        wpRow.setOrientation(LinearLayout.HORIZONTAL);
+        wpRow.setPadding(0, Dim.dp(6), 0, Dim.dp(6));
+        List<TextView> wpChips = new ArrayList<>();
+        for (int i = 0; i < wordProviderOpts.length; i++) {
+            final String code = wordProviderOpts[i];
+            TextView chip = makeModeChip(context, wordProviderLabels[i]);
+            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+            chip.setPadding(Dim.dp(9), Dim.dp(6), Dim.dp(9), Dim.dp(6));
+            styleModeChip(chip, code.equals(selectedWordProvider[0]));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.setMargins(0, 0, Dim.dp(5), 0);
+            wpChips.add(chip);
+            chip.setOnClickListener(v -> {
+                selectedWordProvider[0] = code;
+                for (int j = 0; j < wordProviderOpts.length; j++) {
+                    styleModeChip(wpChips.get(j), wordProviderOpts[j].equals(code));
+                }
+            });
+            wpRow.addView(chip, lp);
+        }
+        wpScroll.addView(wpRow);
+        wordAiCard.addView(wpScroll);
+
+        LinearLayout wordKeyRow = new LinearLayout(context);
+        wordKeyRow.setOrientation(LinearLayout.HORIZONTAL);
+        wordKeyRow.setGravity(Gravity.CENTER_VERTICAL);
+        EditText wordKeyInput = makeInput(context, str("morphe_word_ai_key_hint"), true);
+        wordKeyInput.setText(Settings.CAPTION_WORD_AI_API_KEY.get());
+        TextView wordPasteBtn = makePillButton(context, str("morphe_dual_captions_paste"), false);
+        wordPasteBtn.setPadding(Dim.dp(9), Dim.dp(10), Dim.dp(9), Dim.dp(10));
+        wordPasteBtn.setOnClickListener(v -> {
+            ClipboardManager cm = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+            if (cm != null && cm.hasPrimaryClip()) {
+                ClipData clip = cm.getPrimaryClip();
+                if (clip != null && clip.getItemCount() > 0 && clip.getItemAt(0).getText() != null) {
+                    wordKeyInput.setText(clip.getItemAt(0).getText().toString().trim());
+                }
+            }
+        });
+        TextView wordClearBtn = makePillButton(context, "✕", false);
+        wordClearBtn.setPadding(Dim.dp(9), Dim.dp(10), Dim.dp(9), Dim.dp(10));
+        wordClearBtn.setOnClickListener(v -> wordKeyInput.setText(""));
+        addWeighted(wordKeyRow, wordKeyInput, 0, Dim.dp(4));
+        wordKeyRow.addView(wordPasteBtn);
+        LinearLayout.LayoutParams wcp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        wcp.setMargins(Dim.dp(4), 0, 0, 0);
+        wordKeyRow.addView(wordClearBtn, wcp);
+        wordAiCard.addView(wordKeyRow);
+
+        TextView wordPromptLabel = makeHint(context, str("morphe_word_ai_prompt_title"), TEXT_SECONDARY);
+        wordPromptLabel.setPadding(0, Dim.dp(8), 0, Dim.dp(4));
+        wordAiCard.addView(wordPromptLabel);
+
+        EditText wordPromptInput = makeInput(context, CaptionWordTranslator.DEFAULT_PROMPT_TEMPLATE, false);
+        wordPromptInput.setSingleLine(false);
+        wordPromptInput.setMinLines(4);
+        wordPromptInput.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        wordPromptInput.setText(Settings.CAPTION_WORD_AI_PROMPT.get());
+        wordAiCard.addView(wordPromptInput);
+
+        LinearLayout wordPromptActions = new LinearLayout(context);
+        wordPromptActions.setOrientation(LinearLayout.HORIZONTAL);
+        wordPromptActions.setPadding(0, Dim.dp(6), 0, 0);
+        TextView resetPromptBtn = makePillButton(context, str("morphe_word_ai_prompt_reset"), false);
+        resetPromptBtn.setGravity(Gravity.CENTER);
+        resetPromptBtn.setPadding(Dim.dp(8), Dim.dp(7), Dim.dp(8), Dim.dp(7));
+        resetPromptBtn.setOnClickListener(v -> wordPromptInput.setText(CaptionWordTranslator.DEFAULT_PROMPT_TEMPLATE));
+
+        TextView testWordAiBtn = makePillButton(context, str("morphe_word_ai_test_btn"), true);
+        testWordAiBtn.setGravity(Gravity.CENTER);
+        testWordAiBtn.setPadding(Dim.dp(8), Dim.dp(7), Dim.dp(8), Dim.dp(7));
+        addWeighted(wordPromptActions, resetPromptBtn, 0, Dim.dp(4));
+        addWeighted(wordPromptActions, testWordAiBtn, Dim.dp(4), 0);
+        wordAiCard.addView(wordPromptActions);
+        body.addView(wordAiCard);
+
         // Status text for live API test
         TextView statusText = makeHint(context, "", TEXT_SECONDARY);
-        statusText.setPadding(Dim.dp(4), Dim.dp(4), Dim.dp(4), Dim.dp(6));
+        statusText.setPadding(Dim.dp(4), Dim.dp(8), Dim.dp(4), Dim.dp(6));
         body.addView(statusText);
+
+        testWordAiBtn.setOnClickListener(v -> {
+            CaptionTranslateProvider mainP = selected[0];
+            CaptionTranslateProvider wordP = mainP;
+            if (!selectedWordProvider[0].isEmpty()) {
+                try {
+                    wordP = CaptionTranslateProvider.valueOf(selectedWordProvider[0]);
+                } catch (IllegalArgumentException ignored) {}
+            }
+            String wKey = wordKeyInput.getText().toString().trim();
+            if (wKey.isEmpty()) wKey = keyInput.getText().toString().trim();
+            String wUrl = wordP == mainP ? urlInput.getText().toString().trim() : "";
+            if (wUrl.isEmpty()) wUrl = wordP.defaultBaseUrl();
+            String wModel = wordP == mainP ? modelInput.getText().toString().trim() : "";
+            if (wModel.isEmpty()) wModel = wordP.defaultModel();
+            String wPrompt = wordPromptInput.getText().toString().trim();
+            if (wPrompt.isEmpty()) wPrompt = CaptionWordTranslator.DEFAULT_PROMPT_TEMPLATE;
+            CaptionWordTranslator.AiConfig cfg = new CaptionWordTranslator.AiConfig(
+                    wordP, wKey, wUrl, wModel, wPrompt, tempVal[0]);
+            if (!cfg.isReady()) {
+                statusText.setTextColor(ERROR_COLOR);
+                statusText.setText("✕ " + str("morphe_word_ai_missing_key"));
+                return;
+            }
+            statusText.setTextColor(TEXT_SECONDARY);
+            statusText.setText(str("morphe_word_ai_loading"));
+            testWordAiBtn.setEnabled(false);
+            Utils.runOnBackgroundThread(() -> {
+                long startMs = System.nanoTime() / 1_000_000L;
+                try {
+                    CaptionWordTranslator wt = new CaptionWordTranslator(
+                            Requester::openConnection, () -> System.nanoTime() / 1_000_000L);
+                    String ans = wt.explainWithAi(cfg, "break", "Let's take a quick break before continuing.", "ar");
+                    long elapsed = (System.nanoTime() / 1_000_000L) - startMs;
+                    final String out = "✓ (" + elapsed + " ms)\n" + ans;
+                    Utils.runOnMainThread(() -> {
+                        statusText.setTextColor(OK_COLOR);
+                        statusText.setText(out);
+                        testWordAiBtn.setEnabled(true);
+                    });
+                } catch (Exception ex) {
+                    String msg = ex.getMessage() == null ? ex.getClass().getSimpleName() : ex.getMessage();
+                    Utils.runOnMainThread(() -> {
+                        statusText.setTextColor(ERROR_COLOR);
+                        statusText.setText("✕ " + msg);
+                        testWordAiBtn.setEnabled(true);
+                    });
+                }
+            });
+        });
 
         Runnable syncFields = () -> {
             CaptionTranslateProvider p = selected[0];
@@ -964,6 +1219,10 @@ public final class DualCaptionsPanel {
             Settings.CAPTION_TRANSLATE_CUSTOM_PROMPT.save(customPromptInput.getText().toString().trim());
             Settings.CAPTION_TRANSLATE_TEMPERATURE.save(tempVal[0]);
             Settings.CAPTION_TRANSLATE_FALLBACK.save(fallbackSwitch.isChecked());
+            Settings.CAPTION_WORD_USE_AI.save(wordUseAiSwitch.isChecked());
+            Settings.CAPTION_WORD_AI_PROVIDER.save(selectedWordProvider[0]);
+            Settings.CAPTION_WORD_AI_API_KEY.save(wordKeyInput.getText().toString().trim());
+            Settings.CAPTION_WORD_AI_PROMPT.save(wordPromptInput.getText().toString().trim());
             CaptionTracks.resetCaptionTranslator();
             refreshBadge.run();
             Utils.showToastShort(str("morphe_dual_captions_api_saved_toast"));

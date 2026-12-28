@@ -32,6 +32,7 @@ public class DisableVideoCodecsPatch {
 
     public enum VideoCodec {
         DEFAULT,
+        AV1,
         VP9,
         AVC
     }
@@ -40,6 +41,8 @@ public class DisableVideoCodecsPatch {
      * Same as MediaFormat.MIMETYPE_VIDEO_AV1, which is only available with Android 10 and newer.
      */
     private static final String MIMETYPE_VIDEO_AV1 = "video/av01";
+    private static final String MIMETYPE_VIDEO_VP9 = "video/x-vnd.on2.vp9";
+    private static final String MIMETYPE_VIDEO_AVC = "video/avc";
 
     /**
      * Resolved on first use and not in a static initializer, because the default value of
@@ -145,6 +148,44 @@ public class DisableVideoCodecsPatch {
     }
 
     /**
+     * @return Human-readable AV1 decoder summary for the settings screen.
+     */
+    public static String describeAv1Decoders() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            return "Android < 10: SW fallback (dav1d/libgav1 if available)";
+        }
+        boolean hasHw = false;
+        boolean hasSw = false;
+        String firstSw = "";
+        String firstHw = "";
+        try {
+            for (MediaCodecInfo info : new MediaCodecList(MediaCodecList.ALL_CODECS).getCodecInfos()) {
+                if (info.isEncoder()) continue;
+                boolean supportsAv1 = false;
+                for (String type : info.getSupportedTypes()) {
+                    if (MIMETYPE_VIDEO_AV1.equalsIgnoreCase(type)) {
+                        supportsAv1 = true;
+                        break;
+                    }
+                }
+                if (!supportsAv1) continue;
+                if (info.isHardwareAccelerated() && !info.getName().startsWith("c2.goldfish.")) {
+                    hasHw = true;
+                    if (firstHw.isEmpty()) firstHw = info.getName();
+                } else {
+                    hasSw = true;
+                    if (firstSw.isEmpty()) firstSw = info.getName();
+                }
+            }
+        } catch (Exception ex) {
+            Logger.printDebug(() -> "describeAv1Decoders failure: " + ex.getMessage());
+        }
+        if (hasHw) return "HW AV1: " + firstHw;
+        if (hasSw) return "SW AV1: " + firstSw;
+        return "No system AV1 decoder listed (YouTube built-in SW / force enabled)";
+    }
+
+    /**
      * @return The default codec setting, which is VP9 if the device can hardware decode VP9 but not AV1.
      */
     public static VideoCodec getDefaultVideoCodec() {
@@ -210,10 +251,18 @@ public class DisableVideoCodecsPatch {
     }
 
     /**
+     * @return True when AV1 decoding should be forced even if hardware AV1 is unavailable.
+     */
+    public static boolean forceAv1Support() {
+        return Settings.FORCE_AV1_CODEC.get() || getVideoCodec() == VideoCodec.AV1;
+    }
+
+    /**
      * Injection point.
      */
     public static boolean allowVP9() {
-        final boolean allowed = getVideoCodec() != VideoCodec.AVC;
+        final boolean strictAv1 = forceAv1Support() && Settings.FORCE_AV1_STRICT.get();
+        final boolean allowed = getVideoCodec() != VideoCodec.AVC && !strictAv1;
         if (!allowed) {
             Logger.printVerbose(() -> "VP9 not allowed");
         }
@@ -221,13 +270,38 @@ public class DisableVideoCodecsPatch {
     }
 
     /**
-     * Injection point.
+     * Injection point returning a tri-state override for YouTube's codec support check:
+     * {@code 1} = force allow (true), {@code 0} = force block (false), {@code -1} = use YouTube default.
+     */
+    public static int codecSupportOverride(String mimeType) {
+        if (mimeType == null) return -1;
+        boolean forceAv1 = forceAv1Support();
+        VideoCodec codec = getVideoCodec();
+        if (MIMETYPE_VIDEO_AV1.equalsIgnoreCase(mimeType)) {
+            if (forceAv1) {
+                Logger.printVerbose(() -> "Force-enabling AV1 codec support (SW/HW override)");
+                return 1;
+            }
+            if (codec == VideoCodec.VP9 || codec == VideoCodec.AVC) {
+                return 0;
+            }
+            return -1;
+        }
+        if (forceAv1 && Settings.FORCE_AV1_STRICT.get()
+                && (MIMETYPE_VIDEO_VP9.equalsIgnoreCase(mimeType) || MIMETYPE_VIDEO_AVC.equalsIgnoreCase(mimeType))) {
+            Logger.printVerbose(() -> "Strict AV1 blocking fallback codec: " + mimeType);
+            return 0;
+        }
+        if (codec == VideoCodec.AVC && MIMETYPE_VIDEO_VP9.equalsIgnoreCase(mimeType)) {
+            return 0;
+        }
+        return -1;
+    }
+
+    /**
+     * Kept for compatibility with callers expecting a boolean result.
      */
     public static boolean allowCodec(String mimeType) {
-        final boolean allowed = !(getVideoCodec() == VideoCodec.VP9 && MIMETYPE_VIDEO_AV1.equals(mimeType));
-        if (!allowed) {
-            Logger.printVerbose(() -> "Codec not allowed: " + mimeType);
-        }
-        return allowed;
+        return codecSupportOverride(mimeType) != 0;
     }
 }

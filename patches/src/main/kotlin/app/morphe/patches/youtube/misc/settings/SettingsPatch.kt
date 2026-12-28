@@ -479,6 +479,13 @@ object PreferenceScreen : BasePreferenceScreen(
     private val APP = Group("morphe_settings_group_app")
     val MISCELLANEOUS = Group("morphe_settings_group_miscellaneous", titleKey = "morphe_misc_screen_title")
 
+    val CODECS = rootScreen(
+        key = "morphe_codecs_screen",
+        icon = "video",
+        titleKey = "morphe_video_codec_screen_title",
+        sorting = Sorting.UNSORTED,
+        group = CONTENT
+    )
     val ADS = rootScreen(
         key = "morphe_ads_screen",
         icon = "ads",

@@ -777,6 +777,26 @@ public class Settings extends SharedYouTubeSettings {
     public static final IntegerSetting CAPTION_TRANSLATE_TEMPERATURE =
             new IntegerSetting("morphe_caption_translate_temperature", 10,
                     parentNot(CAPTION_TRANSLATE_PROVIDER, CaptionTranslateProvider.GOOGLE_EDGE));
+    public static final BooleanSetting FORCE_DUAL_TRANSLATION =
+            new BooleanSetting("morphe_force_dual_translation", TRUE);
+    public static final BooleanSetting CAPTION_WORD_TAP_ENABLED =
+            new BooleanSetting("morphe_caption_word_tap_enabled", TRUE);
+    public static final BooleanSetting CAPTION_WORD_AUTO_PAUSE =
+            new BooleanSetting("morphe_caption_word_auto_pause", TRUE);
+    public static final BooleanSetting CAPTION_WORD_USE_AI =
+            new BooleanSetting("morphe_caption_word_use_ai", TRUE);
+    public static final StringSetting CAPTION_WORD_AI_PROVIDER =
+            new StringSetting("morphe_caption_word_ai_provider", "");
+    public static final StringSetting CAPTION_WORD_AI_API_KEY =
+            new StringSetting("morphe_caption_word_ai_api_key", "", ImportExport.INCLUDE_SENSITIVE);
+    public static final StringSetting CAPTION_WORD_AI_PROMPT =
+            new StringSetting("morphe_caption_word_ai_prompt", "");
+    public static final IntegerSetting CAPTION_WORD_POPUP_SCALE =
+            new IntegerSetting("morphe_caption_word_popup_scale", 100);
+    public static final IntegerSetting CAPTION_WORD_POPUP_OPACITY =
+            new IntegerSetting("morphe_caption_word_popup_opacity", 94);
+    public static final StringSetting CAPTION_SAVED_WORDS =
+            new StringSetting("morphe_caption_saved_words", "", false, ImportExport.EXCLUDE);
     public static final IntegerSetting CAPTION_SCALE = new IntegerSetting("morphe_caption_scale", 100, true);
     // Retain the old key for settings backups. Its dp value cannot be mapped to a viewport percentage.
     private static final IntegerSetting LEGACY_CAPTION_VERTICAL_OFFSET =
@@ -1273,7 +1293,20 @@ public class Settings extends SharedYouTubeSettings {
     public static final BooleanSetting VIDEO_DELAY_BLUETOOTH_ONLY = new BooleanSetting("morphe_video_delay_bluetooth_only", TRUE);
     public static final BooleanSetting DISABLE_HDR_VIDEO = new BooleanSetting("morphe_disable_hdr_video", FALSE);
     public static final BooleanSetting FORCE_HDR_VIDEO = new BooleanSetting("morphe_force_hdr_video", FALSE, true, "morphe_force_hdr_video_user_dialog_message", parentNot(DISABLE_HDR_VIDEO));
+    public static final BooleanSetting FORCE_AV1_CODEC = new BooleanSetting("morphe_force_av1_codec", FALSE, true, "morphe_force_av1_codec_user_dialog_message");
     public static final EnumSetting<VideoCodec> VIDEO_CODEC = new EnumSetting<>("morphe_video_codec", DisableVideoCodecsPatch.getDefaultVideoCodec(), true, "morphe_video_codec_user_dialog_message");
+    public static final BooleanSetting FORCE_AV1_STRICT = new BooleanSetting("morphe_force_av1_strict", FALSE, true,
+            new Setting.Availability() {
+                @Override
+                public boolean isAvailable() {
+                    return FORCE_AV1_CODEC.get() || VIDEO_CODEC.get() == VideoCodec.AV1;
+                }
+
+                @Override
+                public java.util.List<Setting<?>> getParentSettings() {
+                    return java.util.List.of(FORCE_AV1_CODEC, VIDEO_CODEC);
+                }
+            });
     public static final BooleanSetting REMEMBER_LIVE_STREAM_POSITION = new BooleanSetting("morphe_remember_live_stream_position", FALSE, "morphe_remember_live_stream_position_user_dialog_message");
     public static final StringSetting REMEMBER_LIVE_STREAM_POSITION_TIMES = new StringSetting("morphe_remember_live_stream_position_times", "", false, ImportExport.EXCLUDE);
     public static final EnumSetting<VideoScaleMode> FULLSCREEN_VIDEO_SCALE = new EnumSetting<>("morphe_fullscreen_video_scale", VideoScaleMode.DEFAULT);

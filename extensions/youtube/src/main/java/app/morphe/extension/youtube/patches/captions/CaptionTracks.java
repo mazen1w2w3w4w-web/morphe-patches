@@ -1292,14 +1292,64 @@ public final class CaptionTracks {
         });
     }
 
+    private static String autoCompanionFallback(@Nullable String currentLanguage) {
+        String key = CaptionLanguage.getLanguageKey(currentLanguage == null ? "" : currentLanguage);
+        return "ar".equals(key) ? "en" : "ar";
+    }
+
+    @Nullable
+    private static UploadedCandidate findAnyOriginalTrack(
+            List<PreferredCaptionLanguagePatch.CaptionTrackInterface> catalog,
+            @Nullable String video,
+            String excludeLanguage
+    ) {
+        if (video == null) return null;
+        for (var item : catalog) {
+            if (!(item instanceof AutoTranslateCaptionsPatch.CaptionTrackInterface track)) continue;
+            var fields = AutoTranslateCaptionsPatch.captionParameters(track.patch_getUrl());
+            if (fields == null || !video.equals(fields.get("v")) || fields.containsKey("tlang")) continue;
+            String metadata = track.patch_getLanguageCode();
+            if (CaptionLanguage.sameLanguage(metadata, excludeLanguage)) continue;
+            String id = sourceIdentity(track, fields);
+            if (id == null) continue;
+            return new UploadedCandidate(track, new UploadSource(id, nativeTag(metadata),
+                    fields.getOrDefault("name", "")));
+        }
+        return null;
+    }
+
     /** Resolve at the native selection boundary. Provider keys never identify a native edition. */
     @Nullable
     private static Delivery resolveDelivery(InstalledSelection selection) {
         var track = selection.descriptor;
         var manager = selection.owner.catalog.manager.get();
+        final boolean forceDual = Settings.DUAL_CAPTIONS_ENABLED.get() && Settings.FORCE_DUAL_TRANSLATION.get();
         String preference = Settings.SECONDARY_CAPTION_LANGUAGE.get();
         String secondary = secondaryLanguage(track.video, preference, manager);
-        if (secondary == null || track.translated) {
+        if (secondary == null && forceDual) {
+            secondary = autoCompanionFallback(track.nativeLanguage);
+        }
+        if (secondary == null) {
+            return installDelivery(track.nativeLanguage, null, false, null, null);
+        }
+        List<PreferredCaptionLanguagePatch.CaptionTrackInterface> catalog;
+        try {
+            catalog = manager.patch_getAllCaptionTracks();
+        } catch (RuntimeException unavailable) {
+            // A missing catalog cannot authorize reusing the previous target's files.
+            Logger.printException(() -> "resolveDelivery failure: " + unavailable.getClass().getSimpleName());
+            catalog = null;
+        }
+        if (catalog == null) catalog = List.of();
+        if (track.translated) {
+            // If YouTube served a translated track on a 1-track video, pair it with the original track when forcing dual.
+            if (forceDual) {
+                var originalCandidate = findAnyOriginalTrack(catalog, track.video, track.nativeLanguage);
+                if (originalCandidate != null) {
+                    return installDelivery(track.nativeLanguage, originalCandidate.source.metadataLanguage,
+                            false, null, originalCandidate);
+                }
+            }
             // Remembered intent may guide the native selector, but is never a single-lane provider grant.
             return installDelivery(track.nativeLanguage, null, false, null, null);
         }
@@ -1313,15 +1363,6 @@ public final class CaptionTracks {
         String primary = CaptionLanguage.getLanguageKey(output);
         final boolean original = CaptionLanguage.isVideoLanguage(preference);
         final boolean selected = CaptionLanguage.sameLanguage(track.nativeLanguage, target);
-        List<PreferredCaptionLanguagePatch.CaptionTrackInterface> catalog;
-        try {
-            catalog = manager.patch_getAllCaptionTracks();
-        } catch (RuntimeException unavailable) {
-            // A missing catalog cannot authorize reusing the previous target's files.
-            Logger.printException(() -> "resolveDelivery failure: " + unavailable.getClass().getSimpleName());
-            catalog = null;
-        }
-        if (catalog == null) catalog = List.of();
         var first = explicit || selected ? null : findUploadedTrack(catalog, target, app, track.video);
         var second = original ? findOriginalSecondaryTrack(catalog, track.video, secondary, target)
                 : findUploadedTrack(catalog, secondary, CaptionLanguage.isAppLanguage(preference), track.video);
@@ -1332,6 +1373,10 @@ public final class CaptionTracks {
                 CaptionOriginalLanguage.forVideo(track.video) != null)
                 : CaptionLanguage.secondaryTranslationTarget(secondary, Locale.ROOT);
         if (!selection.owner.isInstalled() || selection != installedSelection) return null;
+        if (forceDual && (second == null && fallback == null || fallback != null && primary.equals(fallback))) {
+            // Guarantee a second translated lane (Arabic <-> English) even on single-track or colliding-language videos.
+            fallback = CaptionLanguage.secondaryTranslationTarget(autoCompanionFallback(primary), Locale.ROOT);
+        }
         if (second == null && fallback == null && CaptionLanguage.isAppLanguage(preference))
             return installDelivery(track.nativeLanguage, null, false, null, null);
         // Keep the reason for one output, including a regional primary with the same provider key.

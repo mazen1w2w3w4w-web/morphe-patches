@@ -3262,4 +3262,55 @@ Tap here to open OpenRouter.ai"</string>
     <string name="morphe_caption_translate_temperature_summary">Lower (0–20%) gives more literal, consistent subtitles; higher adds flexibility</string>
     <string name="morphe_caption_translate_fallback_title">Fall back to free translator</string>
     <string name="morphe_caption_translate_fallback_summary">Use Google/Edge automatically if the API key is missing, rate-limited, or fails</string>
+
+    <!-- Force dual captions, Tap-to-translate Word Popup & Vocabulary -->
+    <string name="morphe_force_dual_translation_title">Force dual captions (even 1-track videos)</string>
+    <string name="morphe_force_dual_translation_summary">Always translate into a second language (e.g. Arabic + English) even when YouTube only provides one caption track</string>
+    <string name="morphe_word_panel_section_title">Word tap dictionary &amp; force dual</string>
+    <string name="morphe_word_tap_enabled_title">Tap any caption word to translate</string>
+    <string name="morphe_word_auto_pause_title">Auto-pause video on word tap</string>
+    <string name="morphe_word_use_ai_title">Explain tapped words with AI context</string>
+    <string name="morphe_word_current_cue_hint">Current subtitle words (tap any word):</string>
+    <string name="morphe_word_lookup_hint">Type or paste any word to look up...</string>
+    <string name="morphe_word_context_title">Literal sentence context</string>
+    <string name="morphe_word_listen_sentence">Listen</string>
+    <string name="morphe_word_instant_title">Instant translation</string>
+    <string name="morphe_word_copy">Copy</string>
+    <string name="morphe_word_copied_toast">Copied to clipboard</string>
+    <string name="morphe_word_loading">Translating...</string>
+    <string name="morphe_word_ai_title">AI context explanation</string>
+    <string name="morphe_word_ask_ai">Ask AI</string>
+    <string name="morphe_word_ai_loading">Asking AI with sentence context...</string>
+    <string name="morphe_word_ai_missing_key">Add a Gemini, Claude, ChatGPT, Groq, OpenRouter, or DeepSeek API key in the AI &amp; API tab for deep contextual explanations.</string>
+    <string name="morphe_word_saved_btn">Vocabulary</string>
+    <string name="morphe_word_saved_title">Saved words</string>
+    <string name="morphe_word_saved_empty">No saved words yet. Tap a word in captions and press ★ to save it.</string>
+    <string name="morphe_word_saved_toast">Word saved to vocabulary</string>
+    <string name="morphe_word_export_tsv">Copy TSV (Anki)</string>
+    <string name="morphe_word_export_toast">Saved words copied in Anki TSV format</string>
+    <string name="morphe_word_clear_all">Clear all</string>
+    <string name="morphe_word_popup_scale_title">Word popup text size</string>
+    <string name="morphe_word_popup_opacity_title">Word popup opacity</string>
+    <string name="morphe_word_ai_section_title">Word lookup AI &amp; custom prompt</string>
+    <string name="morphe_word_ai_same_provider">Same as captions</string>
+    <string name="morphe_word_ai_key_title">Dedicated Word AI API key</string>
+    <string name="morphe_word_ai_key_summary">Optional override for Gemini/Claude/OpenAI word explanations (leave empty to reuse main API key)</string>
+    <string name="morphe_word_ai_key_hint">Optional Word AI key (empty = main key)</string>
+    <string name="morphe_word_ai_prompt_title">Word lookup AI prompt</string>
+    <string name="morphe_word_ai_prompt_summary">Custom prompt sent with {word}, {context}, and {target} when you tap a caption word</string>
+    <string name="morphe_word_ai_prompt_reset">Reset default prompt</string>
+    <string name="morphe_word_ai_test_btn">Test Word AI</string>
+
+    <!-- Top-level Codec & Force AV1 settings -->
+    <string name="morphe_video_codec_screen_title">Codec &amp; AV1</string>
+    <string name="morphe_video_codec_entry_av1" translatable="false">AV1 (Force / Software)</string>
+    <string name="morphe_force_av1_codec_title">Force AV1 codec</string>
+    <string name="morphe_force_av1_codec_summary">Bypasses hardware AV1 check so YouTube can play AV1 via software decoding even when your processor lacks hardware AV1</string>
+    <string name="morphe_force_av1_codec_user_dialog_message">"Enabling Force AV1 tells YouTube your device supports AV1 (video/av01) even without a hardware decoder.
+
+• Software AV1 decoding uses more CPU and battery on older processors
+• Works best alongside AV1-capable spoof clients (e.g. Android VR → Android XR automatically)
+• Turn off if high-resolution videos drop frames or stutter"</string>
+    <string name="morphe_force_av1_strict_title">Strict AV1 only (block VP9/AVC)</string>
+    <string name="morphe_force_av1_strict_summary">Prevents fallback to VP9/H.264 when Force AV1 is on (videos without an AV1 stream may fail to play)</string>
 </resources>

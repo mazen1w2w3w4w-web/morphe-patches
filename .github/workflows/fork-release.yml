@@ -89,7 +89,7 @@ jobs:
           else
             gh release create "v${VERSION}" "${MPP_FILE}" \
               --title "v${VERSION}" \
-              --notes "Morphe Patches fork release v${VERSION}: Language Reactor-style dual captions (Arabic primary + English secondary defaults), top player overlay button with 3-tab panel (Control, Style presets & colors, AI & API), 11 translation providers (free Google/Edge, MyMemory, LibreTranslate + DeepL, Gemini, OpenAI, Groq, OpenRouter, DeepSeek, Claude, custom OpenAI-compatible), 6 AI prompt styles (incl. Literal & Egyptian Arabic), custom prompt, temperature control, and live API tester."
+              --notes "Morphe Patches fork release v${VERSION}: Force dual captions even on single-track videos, Language Reactor-style tap-to-translate word popup (instant translation + Gemini/Claude/ChatGPT AI contextual explanation with custom prompt, TTS, highlight, saved vocabulary with Anki TSV export, live popup scaling), 11 translation providers, and top-level Codec & Force AV1 (software decoding override) settings."
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

@@ -3058,4 +3058,54 @@ Mistral Nemo هو الخيار الأرخص، بينما توفر Gemma 4 أعل
   <string name="morphe_caption_translate_temperature_summary">قيمة أقل (0–20%) لترجمة حرفية وثابتة؛ وأعلى لمرونة أكبر</string>
   <string name="morphe_caption_translate_fallback_title">الرجوع للمترجم المجاني عند الخطأ</string>
   <string name="morphe_caption_translate_fallback_summary">استخدام Google/Edge تلقائياً إذا كان المفتاح فارغاً أو فشل الطلب</string>
+
+  <!-- Force dual captions, Tap-to-translate Word Popup & Vocabulary -->
+  <string name="morphe_force_dual_translation_title">إجبار الترجمة المزدوجة (حتى مع ترجمة واحدة)</string>
+  <string name="morphe_force_dual_translation_summary">يترجم دائماً إلى لغة ثانية (مثلاً عربي + إنجليزي) حتى لو كان الفيديو يحتوي على ملف ترجمة واحد فقط</string>
+  <string name="morphe_word_panel_section_title">ترجمة الكلمات وإجبار اللغتين</string>
+  <string name="morphe_word_tap_enabled_title">اضغط على أي كلمة في الترجمة لترجمتها فوراً</string>
+  <string name="morphe_word_auto_pause_title">إيقاف الفيديو تلقائياً عند الضغط على كلمة</string>
+  <string name="morphe_word_use_ai_title">شرح الكلمة بسياق الجملة بالذكاء الاصطناعي</string>
+  <string name="morphe_word_current_cue_hint">كلمات الجملة الحالية (اضغط على أي كلمة):</string>
+  <string name="morphe_word_lookup_hint">اكتب أو الصق أي كلمة للترجمة الفورية...</string>
+  <string name="morphe_word_context_title">السياق الحرفي للجملة</string>
+  <string name="morphe_word_listen_sentence">استمع</string>
+  <string name="morphe_word_instant_title">الترجمة الفورية</string>
+  <string name="morphe_word_copy">نسخ</string>
+  <string name="morphe_word_copied_toast">تم النسخ</string>
+  <string name="morphe_word_loading">جارٍ الترجمة...</string>
+  <string name="morphe_word_ai_title">شرح الذكاء الاصطناعي في السياق</string>
+  <string name="morphe_word_ask_ai">اسأل AI</string>
+  <string name="morphe_word_ai_loading">جارٍ إرسال الكلمة والسياق للذكاء الاصطناعي...</string>
+  <string name="morphe_word_ai_missing_key">أضف مفتاح Gemini أو Claude أو ChatGPT أو Groq أو OpenRouter أو DeepSeek من تبويب الذكاء و API للحصول على شرح ذكي للسياق.</string>
+  <string name="morphe_word_saved_btn">قاموسي</string>
+  <string name="morphe_word_saved_title">الكلمات المحفوظة</string>
+  <string name="morphe_word_saved_empty">مفيش كلمات محفوظة لسه. اضغط على أي كلمة ودوس ★ لحفظها.</string>
+  <string name="morphe_word_saved_toast">تم حفظ الكلمة في قاموسك</string>
+  <string name="morphe_word_export_tsv">نسخ TSV (Anki)</string>
+  <string name="morphe_word_export_toast">تم نسخ الكلمات بصيغة Anki TSV</string>
+  <string name="morphe_word_clear_all">مسح الكل</string>
+  <string name="morphe_word_popup_scale_title">حجم نص نافذة ترجمة الكلمة</string>
+  <string name="morphe_word_popup_opacity_title">شفافية نافذة ترجمة الكلمة</string>
+  <string name="morphe_word_ai_section_title">ذكاء ترجمة الكلمات والبرومبت المخصص</string>
+  <string name="morphe_word_ai_same_provider">نفس مزود الترجمة</string>
+  <string name="morphe_word_ai_key_title">مفتاح API خاص بشرح الكلمات</string>
+  <string name="morphe_word_ai_key_summary">اختياري لنماذج Gemini/Claude/OpenAI (اتركه فارغاً لاستخدام المفتاح الأساسي)</string>
+  <string name="morphe_word_ai_key_hint">مفتاح اختياري (فارغ = نفس المفتاح الأساسي)</string>
+  <string name="morphe_word_ai_prompt_title">برومبت شرح الكلمات بالذكاء الاصطناعي</string>
+  <string name="morphe_word_ai_prompt_summary">تعليمات تُرسل مع {word} و{context} و{target} عند الضغط على أي كلمة</string>
+  <string name="morphe_word_ai_prompt_reset">إرجاع البرومبت الافتراضي</string>
+  <string name="morphe_word_ai_test_btn">اختبار شرح كلمة</string>
+
+  <!-- Top-level Codec & Force AV1 settings -->
+  <string name="morphe_video_codec_screen_title">الكودك و AV1</string>
+  <string name="morphe_force_av1_codec_title">إجبار تشغيل كودك AV1</string>
+  <string name="morphe_force_av1_codec_summary">يتخطى فحص الدعم العتادي لتشغيل AV1 بالسوفتوير حتى لو معالج الجهاز لا يدعم AV1 عتادياً</string>
+  <string name="morphe_force_av1_codec_user_dialog_message">"تفعيل إجبار AV1 يجعل YouTube يقبل بث AV1 (video/av01) حتى لو جهازك لا يحتوي على مفكك AV1 عتادي.
+
+• فك التشفير البرمجي (Software) يستهلك معالج وبطارية أكثر على الهواتف الأقدم
+• يتم تحويل عميل Android VR تلقائياً إلى Android XR الداعم لـ AV1 عند تفعيله
+• يمكنك إيقافه في أي وقت إذا لاحظت تقطيعاً في الدقات العالية"</string>
+  <string name="morphe_force_av1_strict_title">AV1 فقط (منع VP9 و AVC)</string>
+  <string name="morphe_force_av1_strict_summary">يمنع الرجوع إلى VP9/H.264 عند تفعيل إجبار AV1 (الفيديوهات التي لا تملك نسخة AV1 قد لا تعمل)</string>
 </resources>

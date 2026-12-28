@@ -29,7 +29,7 @@ private const val EXTENSION_CLASS =
 
 val disableVideoCodecsPatch = patch(
     name = "Disable video codecs",
-    description = "Adds options to disable or force HDR, and to disable VP9 or AV1 codecs.",
+    description = "Adds top-level codec settings to force AV1 (even without hardware AV1 decoding), select VP9/AVC/Default codecs, and disable or force HDR.",
 ) {
     dependsOn(
         sharedExtensionPatch,
@@ -39,15 +39,19 @@ val disableVideoCodecsPatch = patch(
     compatibleWith(COMPATIBILITY_YOUTUBE)
 
     execute {
-        PreferenceScreen.VIDEO_PICTURE.addPreferences(
+        PreferenceScreen.CODECS.addPreferences(
+            noTitleUnsortedPreferenceCategory(
+                SwitchPreference("morphe_force_av1_codec", summary = true),
+                ListPreference(
+                    key = "morphe_video_codec",
+                    tag = "app.morphe.extension.youtube.settings.preference.VideoCodecListPreference"
+                ),
+                SwitchPreference("morphe_force_av1_strict", summary = true),
+            ),
             noTitleUnsortedPreferenceCategory(
                 SwitchPreference("morphe_disable_hdr_video"),
                 SwitchPreference("morphe_force_hdr_video", summary = true),
             ),
-            ListPreference(
-                key = "morphe_video_codec",
-                tag = "app.morphe.extension.youtube.settings.preference.VideoCodecListPreference"
-            )
         )
 
         Vp9CapabilityFingerprint.method.addInstructions(
@@ -65,9 +69,9 @@ val disableVideoCodecsPatch = patch(
         CodecSupportCheckFingerprint.method.addInstructions(
             0,
             """
-                invoke-static { p2 }, $EXTENSION_CLASS->allowCodec(Ljava/lang/String;)Z
+                invoke-static { p2 }, $EXTENSION_CLASS->codecSupportOverride(Ljava/lang/String;)I
                 move-result v0
-                if-nez v0, :default
+                if-ltz v0, :default
                 return v0
                 :default
                 nop

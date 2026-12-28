@@ -280,4 +280,41 @@ final class CaptionTextRow extends View {
         }
         if (combine) canvas.drawPath(lineFill, background);
     }
+
+    /** Returns the word at local view coordinates, or {@code null} when outside text bounds. */
+    @Nullable
+    String wordAt(float x, float y) {
+        if (layout == null || text.isEmpty() || getVisibility() != VISIBLE) return null;
+        float tx = automaticWidth ? (getWidth() - layout.getWidth()) / 2f : PADDING;
+        float ty = bottom ? getHeight() - PADDING - layout.getHeight() : PADDING;
+        float lx = x - tx;
+        float ly = y - ty;
+        if (ly < 0 || ly > layout.getHeight()) return null;
+        int line = layout.getLineForVertical((int) ly);
+        if (line < 0 || line >= layout.getLineCount()) return null;
+        float left = layout.getLineLeft(line) - PADDING * 2;
+        float right = layout.getLineRight(line) + PADDING * 2;
+        if (lx < left || lx > right) return null;
+        int offset = layout.getOffsetForHorizontal(line, lx);
+        CharSequence seq = layout.getText();
+        int len = seq.length();
+        if (len == 0) return null;
+        if (offset >= len) offset = len - 1;
+        if (offset < 0) offset = 0;
+        if (!isWordChar(seq.charAt(offset))) {
+            if (offset > 0 && isWordChar(seq.charAt(offset - 1))) offset--;
+            else if (offset + 1 < len && isWordChar(seq.charAt(offset + 1))) offset++;
+            else return null;
+        }
+        int start = offset;
+        while (start > 0 && isWordChar(seq.charAt(start - 1))) start--;
+        int end = offset + 1;
+        while (end < len && isWordChar(seq.charAt(end))) end++;
+        String word = CaptionWordLookupDialog.cleanWord(seq.subSequence(start, end).toString());
+        return word.isEmpty() ? null : word;
+    }
+
+    private static boolean isWordChar(char c) {
+        return Character.isLetterOrDigit(c) || c == '\'' || c == '’' || c == '-' || c == '\u0640';
+    }
 }
