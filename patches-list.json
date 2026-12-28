@@ -1,6 +1,6 @@
 {
   "NOTE": "Do NOT manually edit this file. This file is automatically updated when semantic release (release.yml) runs. Manually editing this file can break your releases and break third party tools that use this file. If you are not using semantic release, then on every release regenerate this file by running \"./gradlew generatePatchesList\" and commit patches-list.json with patches-bundle.json",
-  "version": "2.8.0",
+  "version": "2.8.0-lr.2",
   "patches": [
     {
       "name": "A-B loop",
@@ -1197,7 +1197,7 @@
     },
     {
       "name": "Captions",
-      "description": "Adds options to disable captions from being automatically enabled, select a preferred and a secondary caption language, add more auto-translate languages, show captions in stable blocks and in picture-in-picture, and copy or search the transcript. Stable blocks and bilingual captions work with YouTube 21.15 and newer, on Android 10 and newer.",
+      "description": "Adds Language Reactor-style dual captions (Arabic primary + English secondary by default), a top player overlay button with 3-tab controls (Control, Style presets, AI & API), 11 translation providers (free Google/Edge, MyMemory, LibreTranslate, plus DeepL, Gemini, OpenAI, Groq, OpenRouter, DeepSeek, Claude, and custom OpenAI-compatible APIs), AI prompt styles (including Literal & Egyptian Arabic), stable blocks, picture-in-picture captions, and transcript copy/search. Stable blocks and bilingual captions work with YouTube 21.15 and newer, on Android 10 and newer.",
       "default": true,
       "category": null,
       "compatiblePackages": [
