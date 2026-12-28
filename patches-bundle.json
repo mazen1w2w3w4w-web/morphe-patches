@@ -1,7 +1,7 @@
 {
-  "created_at": "2026-12-28T11:48:09",
-  "description": "## [2.8.0-lr.6](https://github.com/mazen1w2w3w4w-web/morphe-patches/releases/tag/v2.8.0-lr.6) (2026-12-28)\n\nMorphe Dual Captions & AV1 v2.8.0-lr.6: New top-level Your Mods (تعديلاتك) hub with 3 dedicated pages: (1) Codec Mods (Video + Audio with Most Efficient AV1->VP9->AVC & Opus->HE-AAC->AAC, Force AV1, Force Opus, heavy audio blocker, HDR; official video quality patch 100% untouched), (2) Unified Dual Captions (same settings for regular videos & Shorts, 11 AI providers, Word AI + flashcards, 8 smooth animation styles + duration/pulse/spring toggles, live API test, clear cache), and (3) Data Usage (استهلاكك) lightweight TrafficStats tracker with Wi-Fi vs Mobile breakdown, 7-day chart, monthly alert & report copy. Plus lag-free debounced in-player quick sheet fixing the Primary/Dual mode tap hitch.",
-  "download_url": "https://github.com/mazen1w2w3w4w-web/morphe-patches/releases/download/v2.8.0-lr.6/patches-2.8.0-lr.6.mpp",
+  "created_at": "2026-12-28T12:04:29",
+  "description": "## [2.8.0-lr.7](https://github.com/mazen1w2w3w4w-web/morphe-patches/releases/tag/v2.8.0-lr.7) (2026-12-28)\n\nMorphe Dual Captions & AV1 v2.8.0-lr.7: Fixed empty array item & simplified nested Your Mods sub-screens to prevent incremental resource encoder fallback (XmlEncodeException), added a master Enable/Disable switch at the top of Your Mods -> Dual Captions controlling all custom caption options + runtime hooks, and added a one-tap Turn off all my custom mods button directly inside Your Mods.",
+  "download_url": "https://github.com/mazen1w2w3w4w-web/morphe-patches/releases/download/v2.8.0-lr.7/patches-2.8.0-lr.7.mpp",
   "signature_download_url": "",
-  "version": "2.8.0-lr.6"
+  "version": "2.8.0-lr.7"
 }
