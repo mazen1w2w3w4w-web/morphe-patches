@@ -1119,18 +1119,6 @@
         <item>VP9</item>
         <item>AVC</item>
     </string-array>
-    <string-array name="morphe_data_saver_profile_entries">
-        <item>@string/morphe_saver_profile_max</item>
-        <item>@string/morphe_saver_profile_balanced</item>
-        <item>@string/morphe_saver_profile_saver</item>
-        <item>@string/morphe_saver_profile_ultra</item>
-    </string-array>
-    <string-array name="morphe_data_saver_profile_entry_values" translatable="false">
-        <item>MAX_QUALITY</item>
-        <item>BALANCED</item>
-        <item>DATA_SAVER</item>
-        <item>ULTRA_SAVER</item>
-    </string-array>
 
     <!-- video.quality.rememberVideoQualityPatch -->
     <!-- Forcing video qualities lower than what's available doesn't work with Shorts, such as 144p.

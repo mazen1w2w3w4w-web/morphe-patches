@@ -3123,20 +3123,10 @@ Mistral Nemo هو الخيار الأرخص، بينما توفر Gemma 4 أعل
   <string name="morphe_word_flashcard_again">أعد مراجعتها</string>
   <string name="morphe_word_flashcard_know">عرفتها ✓</string>
   <string name="morphe_video_codec_entry_smart_save">أوفر باقة ذكي (AV1 ← VP9 ← AVC)</string>
-  <string name="morphe_data_saver_profile_title">وضع توفير الباقة وحدّ الدقة</string>
-  <string name="morphe_saver_profile_max">أقصى جودة</string>
-  <string name="morphe_saver_profile_balanced">متوازن (720p)</string>
-  <string name="morphe_saver_profile_saver">توفير الباقة (480p)</string>
-  <string name="morphe_saver_profile_ultra">أقصى توفير (360p)</string>
-  <string name="morphe_data_saver_mobile_only_title">تفعيل التوفير على باقة الموبايل فقط</string>
-  <string name="morphe_data_saver_mobile_only_summary">جودة كاملة على الواي فاي وتحديد الدقة وتوفير الباقة تلقائياً على بيانات الهاتف</string>
-  <string name="morphe_data_saver_auto_no_hdr_title">إيقاف HDR تلقائياً في وضع التوفير</string>
-  <string name="morphe_data_saver_auto_no_hdr_summary">يوقف HDR في أوضاع توفير الباقة لتقليل الاستهلاك والبطارية</string>
-  <string name="morphe_codec_panel_status_title">حالة الكودك والباقة الآن</string>
+  <string name="morphe_codec_panel_status_title">حالة الكودك الآن</string>
   <string name="morphe_codec_panel_mode_title">أولوية كودك الفيديو</string>
-  <string name="morphe_codec_panel_profile_title">معدل التشفير وتوفير الباقة</string>
-  <string name="morphe_codec_panel_res_cap_title">الحد الأقصى للدقة (يدوي)</string>
   <string name="morphe_codec_panel_autofallback_title">التبديل تلقائياً للتشفير المتاح لو AV1 غير موجود (مستحسن)</string>
+  <string name="morphe_codec_panel_quality_note">التحكم في دقة الفيديو (1080p/720p/480p) متروك لإعدادات جودة الفيديو الرسمية في Morphe.</string>
   <string name="morphe_codec_panel_apply">تطبيق إعدادات الكودك</string>
   <string name="morphe_codec_panel_applied_toast">تم حفظ إعدادات الكودك — تطبق على الفيديو القادم أو عند إعادة التشغيل</string>
 </resources>

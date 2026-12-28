@@ -12,33 +12,13 @@ import java.util.Locale;
 
 /**
  * Pure-Java policy for codec priority, AV1 software forcing with automatic fallback
- * to VP9/AVC when a video lacks AV1, data-saver resolution caps, and rough MB/hour estimates.
+ * to VP9/AVC when a video lacks AV1, and rough MB/hour codec efficiency estimates.
+ * Video resolution stays managed by Morphe's official Remember video quality patch.
  */
 public final class CodecDataSaverPolicy {
     public static final String MIMETYPE_AV1 = "video/av01";
     public static final String MIMETYPE_VP9 = "video/x-vnd.on2.vp9";
     public static final String MIMETYPE_AVC = "video/avc";
-
-    public enum DataSaverProfile {
-        /** No automatic resolution cap. */
-        MAX_QUALITY(0),
-        /** Caps playback up to 720p. */
-        BALANCED(720),
-        /** Caps playback up to 480p and disables HDR when enabled. */
-        DATA_SAVER(480),
-        /** Caps playback up to 360p and disables HDR for maximum savings. */
-        ULTRA_SAVER(360);
-
-        public final int maxResolution;
-
-        DataSaverProfile(int maxResolution) {
-            this.maxResolution = maxResolution;
-        }
-
-        public boolean savesHdr() {
-            return this == DATA_SAVER || this == ULTRA_SAVER;
-        }
-    }
 
     private CodecDataSaverPolicy() {}
 
@@ -81,30 +61,6 @@ public final class CodecDataSaverPolicy {
             return 0;
         }
         return -1;
-    }
-
-    /**
-     * Applies the data-saver ceiling to a configured resolution (-2 = automatic).
-     */
-    public static int effectiveQualityCap(
-            int configuredResolution,
-            DataSaverProfile profile,
-            int explicitCapRes,
-            boolean isMobile,
-            boolean mobileOnlySaver
-    ) {
-        boolean saverActive = !mobileOnlySaver || isMobile;
-        int cap = 0;
-        if (saverActive) {
-            if (explicitCapRes > 0) {
-                cap = explicitCapRes;
-            } else if (profile != null && profile.maxResolution > 0) {
-                cap = profile.maxResolution;
-            }
-        }
-        if (cap <= 0) return configuredResolution;
-        if (configuredResolution <= 0) return cap;
-        return Math.min(configuredResolution, cap);
     }
 
     /**

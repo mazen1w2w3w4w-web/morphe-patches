@@ -84,7 +84,7 @@ public class DisableVideoCodecsPatch {
      * Injection point.
      */
     public static int[] overrideSupportedHdrTypes(Display.HdrCapabilities capabilities) {
-        if (shouldDisableHdr()) {
+        if (Settings.DISABLE_HDR_VIDEO.get()) {
             return EMPTY_ARRAY_INT;
         }
 
@@ -96,15 +96,6 @@ public class DisableVideoCodecsPatch {
         }
 
         return unionHdrTypes(original);
-    }
-
-    /** Returns true if HDR is disabled manually or automatically by a data-saver profile. */
-    public static boolean shouldDisableHdr() {
-        if (Settings.DISABLE_HDR_VIDEO.get()) return true;
-        if (!Settings.DATA_SAVER_AUTO_NO_HDR.get()) return false;
-        boolean saverActive = !Settings.DATA_SAVER_MOBILE_ONLY.get()
-                || app.morphe.extension.shared.Utils.getNetworkType() == app.morphe.extension.shared.Utils.NetworkType.MOBILE;
-        return saverActive && Settings.DATA_SAVER_PROFILE.get().savesHdr();
     }
 
     private static int[] unionHdrTypes(int[] original) {

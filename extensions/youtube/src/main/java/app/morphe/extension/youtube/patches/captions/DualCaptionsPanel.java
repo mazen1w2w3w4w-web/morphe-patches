@@ -48,12 +48,10 @@ import app.morphe.extension.shared.Utils;
 import app.morphe.extension.shared.requests.Requester;
 import app.morphe.extension.shared.ui.Dim;
 import app.morphe.extension.youtube.patches.CodecDataSaverPolicy;
-import app.morphe.extension.youtube.patches.CodecDataSaverPolicy.DataSaverProfile;
 import app.morphe.extension.youtube.patches.DisableVideoCodecsPatch;
 import app.morphe.extension.youtube.patches.DisableVideoCodecsPatch.VideoCodec;
 import app.morphe.extension.youtube.patches.VideoInformation;
 import app.morphe.extension.youtube.patches.captions.CaptionAppearanceStyle.Field;
-import app.morphe.extension.youtube.patches.playback.quality.RememberVideoQualityPatch;
 import app.morphe.extension.youtube.settings.Settings;
 import app.morphe.extension.youtube.settings.preference.captions.CaptionAppearanceEditor;
 
@@ -63,7 +61,7 @@ import app.morphe.extension.youtube.settings.preference.captions.CaptionAppearan
  *     <li>Control: display mode, languages + swap, A-B shadowing loop, speed &amp; replay, live tappable words &amp; vocabulary</li>
  *     <li>Style: 6 instant presets, colors, live opacity/position/width/size/gap/popup sliders &amp; full editor</li>
  *     <li>AI &amp; API: 11 providers, 6 AI styles, custom prompts, dedicated word lookup AI, cache clear &amp; live tests</li>
- *     <li>Codec &amp; Data: Smart Save (AV1 → VP9 → AVC fallback), Force AV1, data-saver profiles, resolution caps &amp; MB/h meter</li>
+ *     <li>Codec: Smart Save (AV1 → VP9 → AVC fallback), Force AV1 &amp; read-only MB/h meter (resolution stays under Morphe's official quality settings)</li>
  * </ol>
  */
 @SuppressWarnings("deprecation")
@@ -1298,7 +1296,8 @@ public final class DualCaptionsPanel {
     }
 
     // -------------------------------------------------------------------------
-    // Tab 4: Codec & Data Saver (Smart Save AV1->VP9->AVC, Encoding Cap, MB/h)
+    // Tab 4: Codec (Smart Save AV1->VP9->AVC, Force AV1 & Efficiency Estimator)
+    // Video resolution stays managed by Morphe's official quality settings.
     // -------------------------------------------------------------------------
     @SuppressLint("SetTextI18n")
     private static LinearLayout buildCodecTab(Context context, Runnable refreshBadge) {
@@ -1306,8 +1305,6 @@ public final class DualCaptionsPanel {
         body.setOrientation(LinearLayout.VERTICAL);
 
         VideoCodec[] selectedCodec = {Settings.VIDEO_CODEC.get()};
-        DataSaverProfile[] selectedProfile = {Settings.DATA_SAVER_PROFILE.get()};
-        int[] selectedCap = {Settings.CODEC_BITRATE_CAP_RES.get()};
 
         // Live status card
         body.addView(makeSectionLabel(context, str("morphe_codec_panel_status_title")));
@@ -1315,36 +1312,32 @@ public final class DualCaptionsPanel {
         TextView netLine = makeHint(context, "", TEXT_PRIMARY);
         TextView decoderLine = makeHint(context, DisableVideoCodecsPatch.describeAv1Decoders(), TEXT_SECONDARY);
         decoderLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-        TextView videoCodecLine = makeHint(context,
-                RememberVideoQualityPatch.describeCurrentVideoCodecs(VideoInformation.getVideoId()), ACCENT);
-        videoCodecLine.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
         TextView estimateLine = makeHint(context, "", OK_COLOR);
         estimateLine.setTypeface(Typeface.DEFAULT_BOLD);
+        TextView qualityNote = makeHint(context, str("morphe_codec_panel_quality_note"), TEXT_SECONDARY);
+        qualityNote.setTextSize(TypedValue.COMPLEX_UNIT_SP, 10.5f);
         statusCard.addView(netLine);
         statusCard.addView(decoderLine);
-        statusCard.addView(videoCodecLine);
         statusCard.addView(estimateLine);
+        statusCard.addView(qualityNote);
         body.addView(statusCard);
 
-        // Switches (declared before refreshStatus so live estimate reflects HDR/mobile toggles)
+        // Switches (declared before refreshStatus)
         Switch forceAv1Switch = new Switch(context);
         Switch autoFallbackSwitch = new Switch(context);
-        Switch mobileOnlySwitch = new Switch(context);
-        Switch autoNoHdrSwitch = new Switch(context);
 
         Runnable refreshStatus = () -> {
             boolean isMobile = Utils.getNetworkType() == Utils.NetworkType.MOBILE;
-            netLine.setText(isMobile ? "📶 Mobile data (metered)" : "📡 Wi-Fi");
-            videoCodecLine.setText("Video: " + RememberVideoQualityPatch.describeCurrentVideoCodecs(VideoInformation.getVideoId()));
-            int effRes = CodecDataSaverPolicy.effectiveQualityCap(
-                    -2, selectedProfile[0], selectedCap[0], isMobile, mobileOnlySwitch.isChecked());
-            int estRes = effRes > 0 ? effRes : 1080;
-            boolean hdrOn = !Settings.DISABLE_HDR_VIDEO.get()
-                    && !(autoNoHdrSwitch.isChecked() && selectedProfile[0].savesHdr()
-                    && (!mobileOnlySwitch.isChecked() || isMobile));
+            netLine.setText(isMobile ? "📶 Mobile data" : "📡 Wi-Fi");
+            // Read-only estimate based on Morphe's official default quality (1080p baseline if Auto).
+            int officialRes = isMobile
+                    ? Settings.VIDEO_QUALITY_DEFAULT_MOBILE.get()
+                    : Settings.VIDEO_QUALITY_DEFAULT_WIFI.get();
+            int estRes = officialRes > 0 ? officialRes : 1080;
+            boolean hdrOn = !Settings.DISABLE_HDR_VIDEO.get() && Settings.FORCE_HDR_VIDEO.get();
             int mb = CodecDataSaverPolicy.estimateMbPerHour(estRes, selectedCodec[0].name(), hdrOn);
             int savedPct = CodecDataSaverPolicy.estimateSavingsPercent(estRes, selectedCodec[0].name(), hdrOn);
-            estimateLine.setText("≈ " + mb + " MB/h  (" + (effRes > 0 ? effRes + "p" : "Auto")
+            estimateLine.setText("≈ " + mb + " MB/h  (@" + estRes + "p"
                     + " · " + selectedCodec[0].name() + (savedPct > 0 ? " · −" + savedPct + "%" : "") + ")");
         };
 
@@ -1385,76 +1378,7 @@ public final class DualCaptionsPanel {
         }
         body.addView(codecBox);
 
-        // Data Saver Profile chips (encoding / quality cap)
-        body.addView(spacer(context, 10));
-        body.addView(makeSectionLabel(context, str("morphe_codec_panel_profile_title")));
-        HorizontalScrollView profScroll = new HorizontalScrollView(context);
-        profScroll.setHorizontalScrollBarEnabled(false);
-        LinearLayout profRow = new LinearLayout(context);
-        profRow.setOrientation(LinearLayout.HORIZONTAL);
-        DataSaverProfile[] profValues = DataSaverProfile.values();
-        String[] profLabels = {
-                str("morphe_saver_profile_max"),
-                str("morphe_saver_profile_balanced"),
-                str("morphe_saver_profile_saver"),
-                str("morphe_saver_profile_ultra")
-        };
-        List<TextView> profChips = new ArrayList<>();
-        for (int i = 0; i < profValues.length; i++) {
-            final DataSaverProfile pr = profValues[i];
-            TextView chip = makeModeChip(context, profLabels[i]);
-            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-            chip.setPadding(Dim.dp(10), Dim.dp(7), Dim.dp(10), Dim.dp(7));
-            styleModeChip(chip, pr == selectedProfile[0]);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(0, 0, Dim.dp(5), 0);
-            profChips.add(chip);
-            chip.setOnClickListener(v -> {
-                selectedProfile[0] = pr;
-                selectedCap[0] = 0; // Let profile govern cap unless user overrides below.
-                for (int j = 0; j < profValues.length; j++) {
-                    styleModeChip(profChips.get(j), profValues[j] == pr);
-                }
-                refreshStatus.run();
-            });
-            profRow.addView(chip, lp);
-        }
-        profScroll.addView(profRow);
-        body.addView(profScroll);
-
-        // Explicit Resolution Cap chips
-        body.addView(spacer(context, 10));
-        body.addView(makeSectionLabel(context, str("morphe_codec_panel_res_cap_title")));
-        HorizontalScrollView resScroll = new HorizontalScrollView(context);
-        resScroll.setHorizontalScrollBarEnabled(false);
-        LinearLayout resRow = new LinearLayout(context);
-        resRow.setOrientation(LinearLayout.HORIZONTAL);
-        int[] resCaps = {0, 1080, 720, 480, 360, 240, 144};
-        List<TextView> resChips = new ArrayList<>();
-        for (int r : resCaps) {
-            final int capVal = r;
-            TextView chip = makeModeChip(context, r == 0 ? "Auto" : r + "p");
-            chip.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
-            chip.setPadding(Dim.dp(10), Dim.dp(7), Dim.dp(10), Dim.dp(7));
-            styleModeChip(chip, capVal == selectedCap[0]);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-            lp.setMargins(0, 0, Dim.dp(5), 0);
-            resChips.add(chip);
-            chip.setOnClickListener(v -> {
-                selectedCap[0] = capVal;
-                for (int j = 0; j < resCaps.length; j++) {
-                    styleModeChip(resChips.get(j), resCaps[j] == capVal);
-                }
-                refreshStatus.run();
-            });
-            resRow.addView(chip, lp);
-        }
-        resScroll.addView(resRow);
-        body.addView(resScroll);
-
-        // Toggles card
+        // Toggles card (codec only)
         body.addView(spacer(context, 10));
         LinearLayout toggleCard = makeCard(context);
         forceAv1Switch.setText(str("morphe_force_av1_codec_title"));
@@ -1466,24 +1390,9 @@ public final class DualCaptionsPanel {
         autoFallbackSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
         autoFallbackSwitch.setChecked(!Settings.FORCE_AV1_STRICT.get());
         autoFallbackSwitch.setPadding(0, Dim.dp(6), 0, 0);
-        mobileOnlySwitch.setText(str("morphe_data_saver_mobile_only_title"));
-        mobileOnlySwitch.setTextColor(TEXT_PRIMARY);
-        mobileOnlySwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-        mobileOnlySwitch.setChecked(Settings.DATA_SAVER_MOBILE_ONLY.get());
-        mobileOnlySwitch.setPadding(0, Dim.dp(6), 0, 0);
-        autoNoHdrSwitch.setText(str("morphe_data_saver_auto_no_hdr_title"));
-        autoNoHdrSwitch.setTextColor(TEXT_PRIMARY);
-        autoNoHdrSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f);
-        autoNoHdrSwitch.setChecked(Settings.DATA_SAVER_AUTO_NO_HDR.get());
-        autoNoHdrSwitch.setPadding(0, Dim.dp(6), 0, 0);
-
-        mobileOnlySwitch.setOnCheckedChangeListener((b, c) -> refreshStatus.run());
-        autoNoHdrSwitch.setOnCheckedChangeListener((b, c) -> refreshStatus.run());
 
         toggleCard.addView(forceAv1Switch);
         toggleCard.addView(autoFallbackSwitch);
-        toggleCard.addView(mobileOnlySwitch);
-        toggleCard.addView(autoNoHdrSwitch);
         body.addView(toggleCard);
 
         refreshStatus.run();
@@ -1498,20 +1407,8 @@ public final class DualCaptionsPanel {
         abp.setMargins(0, Dim.dp(10), 0, Dim.dp(4));
         applyBtn.setOnClickListener(v -> {
             Settings.VIDEO_CODEC.save(selectedCodec[0]);
-            Settings.DATA_SAVER_PROFILE.save(selectedProfile[0]);
-            Settings.CODEC_BITRATE_CAP_RES.save(selectedCap[0]);
             Settings.FORCE_AV1_CODEC.save(forceAv1Switch.isChecked());
             Settings.FORCE_AV1_STRICT.save(!autoFallbackSwitch.isChecked());
-            Settings.DATA_SAVER_MOBILE_ONLY.save(mobileOnlySwitch.isChecked());
-            Settings.DATA_SAVER_AUTO_NO_HDR.save(autoNoHdrSwitch.isChecked());
-            // Mirror cap directly onto YouTube's default quality setting for immediate effect.
-            int effectiveCap = CodecDataSaverPolicy.effectiveQualityCap(
-                    -2, selectedProfile[0], selectedCap[0], true, false);
-            int targetQuality = effectiveCap > 0 ? effectiveCap : -2;
-            Settings.VIDEO_QUALITY_DEFAULT_MOBILE.save(targetQuality);
-            if (!mobileOnlySwitch.isChecked()) {
-                Settings.VIDEO_QUALITY_DEFAULT_WIFI.save(targetQuality);
-            }
             DisableVideoCodecsPatch.resetCodecCache();
             refreshBadge.run();
             refreshStatus.run();

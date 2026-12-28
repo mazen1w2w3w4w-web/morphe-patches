@@ -48,18 +48,6 @@ public class CodecDataSaverPolicyTest {
     }
 
     @Test
-    public void dataSaverProfileRespectsMobileOnlyAndExplicitCap() {
-        assertEquals(480, CodecDataSaverPolicy.effectiveQualityCap(
-                -2, CodecDataSaverPolicy.DataSaverProfile.DATA_SAVER, 0, true, true));
-        assertEquals(-2, CodecDataSaverPolicy.effectiveQualityCap(
-                -2, CodecDataSaverPolicy.DataSaverProfile.DATA_SAVER, 0, false, true));
-        assertEquals(360, CodecDataSaverPolicy.effectiveQualityCap(
-                1080, CodecDataSaverPolicy.DataSaverProfile.ULTRA_SAVER, 0, false, false));
-        assertEquals(720, CodecDataSaverPolicy.effectiveQualityCap(
-                1080, CodecDataSaverPolicy.DataSaverProfile.ULTRA_SAVER, 720, true, false));
-    }
-
-    @Test
     public void dataEstimateShowsAv1SavesSignificantlyOverAvc() {
         int avc1080 = CodecDataSaverPolicy.estimateMbPerHour(1080, "AVC", false);
         int av11080 = CodecDataSaverPolicy.estimateMbPerHour(1080, "AV1", false);

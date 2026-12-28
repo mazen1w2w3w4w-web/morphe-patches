@@ -47,7 +47,7 @@ internal val settingsMenuCaptionGroup = mutableSetOf<BasePreference>()
 val captionsPatch = patch(
     name = "Captions",
     description = "Adds Language Reactor-style dual captions (Arabic primary + English secondary by default), " +
-            "a top player overlay button with 3-tab controls (Control, Style presets, AI & API), " +
+            "a top player overlay button with 4-tab studio (Control & A-B Loop, Style presets, AI & API, Codec selector), " +
             "11 translation providers (free Google/Edge, MyMemory, LibreTranslate, plus DeepL, Gemini, OpenAI, Groq, OpenRouter, DeepSeek, Claude, and custom OpenAI-compatible APIs), " +
             "AI prompt styles (including Literal & Egyptian Arabic), stable blocks, picture-in-picture captions, and transcript copy/search. " +
             "Stable blocks and bilingual captions work with YouTube 21.15 and newer, on Android 10 and newer.",

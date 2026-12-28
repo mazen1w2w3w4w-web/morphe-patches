@@ -27,12 +27,12 @@ group = "app.morphe"
 patches {
     about {
         // Pull request builds pass -PpatchesName to tell test builds apart from releases.
-        name = providers.gradleProperty("patchesName").getOrElse("Morphe Patches")
-        description = "Patches for Morphe"
-        source = "git@github.com:MorpheApp/morphe-patches.git"
-        author = "MorpheApp"
+        name = providers.gradleProperty("patchesName").getOrElse("Morphe Dual Captions & AV1")
+        description = "Morphe Patches fork with Language Reactor-style dual captions, AI word lookup, and AV1/Smart Save codec selection"
+        source = "https://github.com/mazen1w2w3w4w-web/morphe-patches"
+        author = "mazen1w2w3w4w-web (fork of MorpheApp)"
         contact = "na"
-        website = "https://morphe.software"
+        website = "https://github.com/mazen1w2w3w4w-web/morphe-patches"
         license = "GNU General Public License v3.0, with additional GPL section 7 requirements"
     }
 }

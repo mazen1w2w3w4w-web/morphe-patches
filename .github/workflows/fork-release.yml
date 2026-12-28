@@ -74,7 +74,7 @@ jobs:
           FILE_NAME: ${{ steps.mpp.outputs.name }}
         run: |
           CREATED_AT=$(date -u +"%Y-%m-%dT%H:%M:%S")
-          NOTES="## [${VERSION}](https://github.com/${REPO}/releases/tag/v${VERSION}) ($(date -u +"%Y-%m-%d"))\n\nMorphe Patches fork release v${VERSION}: 4-tab Language Reactor studio (Control + A-B Shadowing Loop, 6 Style presets incl. OLED/Minimal, AI & API with 11 providers + cache clear, Codec & Data Saver tab), Smart Save mode (AV1 software force with automatic VP9/AVC fallback), resolution/data-saver profiles with live MB/h estimator & mobile-data-only mode, Word popup with slow TTS (0.65x), replay 3s, Markdown/RTL formatting, quick AI follow-ups, LRU cache, and Vocabulary Flashcards."
+          NOTES="## [${VERSION}](https://github.com/${REPO}/releases/tag/v${VERSION}) ($(date -u +"%Y-%m-%d"))\n\nMorphe Dual Captions & AV1 v${VERSION}: Distinct bundle name in Morphe Manager, restored Morphe's official Video Quality control completely untouched (removed all data-saver/resolution caps and quality overrides), kept 4-tab Language Reactor studio (Control + A-B Shadowing Loop, 6 Style presets, AI & API with 11 providers, Codec tab with Smart Save AV1->VP9->AVC & Force AV1), Word popup with slow TTS (0.65x), replay 3s, Markdown/RTL formatting, quick AI follow-ups, LRU cache, and Vocabulary Flashcards."
           jq --arg created "${CREATED_AT}" \
              --arg desc "$(printf '%b' "${NOTES}")" \
              --arg url "https://github.com/${REPO}/releases/download/v${VERSION}/${FILE_NAME}" \
@@ -93,7 +93,7 @@ jobs:
           else
             gh release create "v${VERSION}" "${MPP_FILE}" \
               --title "v${VERSION}" \
-              --notes "Morphe Patches fork release v${VERSION}: 4-tab Language Reactor studio (Control + A-B Shadowing Loop, 6 Style presets incl. OLED/Minimal, AI & API with 11 providers + cache clear, Codec & Data Saver tab), Smart Save mode (AV1 software force with automatic VP9/AVC fallback), resolution/data-saver profiles with live MB/h estimator & mobile-data-only mode, Word popup with slow TTS (0.65x), replay 3s, Markdown/RTL formatting, quick AI follow-ups, LRU cache, and Vocabulary Flashcards."
+              --notes "Morphe Dual Captions & AV1 v${VERSION}: Distinct bundle name in Morphe Manager, restored Morphe's official Video Quality control completely untouched (removed all data-saver/resolution caps and quality overrides), kept 4-tab Language Reactor studio (Control + A-B Shadowing Loop, 6 Style presets, AI & API with 11 providers, Codec tab with Smart Save AV1->VP9->AVC & Force AV1), Word popup with slow TTS (0.65x), replay 3s, Markdown/RTL formatting, quick AI follow-ups, LRU cache, and Vocabulary Flashcards."
           fi
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

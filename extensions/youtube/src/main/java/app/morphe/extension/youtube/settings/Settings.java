@@ -1308,15 +1308,6 @@ public class Settings extends SharedYouTubeSettings {
                     return java.util.List.of(FORCE_AV1_CODEC, VIDEO_CODEC);
                 }
             });
-    public static final EnumSetting<app.morphe.extension.youtube.patches.CodecDataSaverPolicy.DataSaverProfile> DATA_SAVER_PROFILE =
-            new EnumSetting<>("morphe_data_saver_profile",
-                    app.morphe.extension.youtube.patches.CodecDataSaverPolicy.DataSaverProfile.MAX_QUALITY);
-    public static final BooleanSetting DATA_SAVER_MOBILE_ONLY =
-            new BooleanSetting("morphe_data_saver_mobile_only", TRUE);
-    public static final BooleanSetting DATA_SAVER_AUTO_NO_HDR =
-            new BooleanSetting("morphe_data_saver_auto_no_hdr", TRUE);
-    public static final IntegerSetting CODEC_BITRATE_CAP_RES =
-            new IntegerSetting("morphe_codec_bitrate_cap_res", 0);
     public static final BooleanSetting REMEMBER_LIVE_STREAM_POSITION = new BooleanSetting("morphe_remember_live_stream_position", FALSE, "morphe_remember_live_stream_position_user_dialog_message");
     public static final StringSetting REMEMBER_LIVE_STREAM_POSITION_TIMES = new StringSetting("morphe_remember_live_stream_position_times", "", false, ImportExport.EXCLUDE);
     public static final EnumSetting<VideoScaleMode> FULLSCREEN_VIDEO_SCALE = new EnumSetting<>("morphe_fullscreen_video_scale", VideoScaleMode.DEFAULT);
